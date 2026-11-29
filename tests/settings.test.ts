@@ -1,5 +1,36 @@
 import { describe, expect, it } from 'bun:test';
-import { DEFAULT_SETTINGS, mergeSettings } from '../src/settings-core';
+import {
+	DEFAULT_SETTINGS,
+	mergeSettings,
+	nextSortMode,
+	type SortMode,
+} from '../src/settings-core';
+
+describe('nextSortMode', () => {
+	it('toggles position to frequency and back', () => {
+		const toggled = nextSortMode('position');
+		expect(toggled).toBe('frequency');
+		expect(nextSortMode(toggled)).toBe('position');
+	});
+
+	it('keeps toggling position and frequency in a 2-cycle', () => {
+		let mode: SortMode = 'position';
+		mode = nextSortMode(mode);
+		expect(mode).toBe('frequency');
+		mode = nextSortMode(mode);
+		expect(mode).toBe('position');
+	});
+
+	it('survives a persistence round-trip through mergeSettings', () => {
+		expect(mergeSettings({ sortMode: nextSortMode('position') }).sortMode).toBe('frequency');
+		expect(mergeSettings({ sortMode: nextSortMode('frequency') }).sortMode).toBe('position');
+	});
+
+	it('a persisted unknown value still falls back to position', () => {
+		expect(mergeSettings({ sortMode: 'recent' }).sortMode).toBe('position');
+		expect(mergeSettings({ sortMode: 123 }).sortMode).toBe('position');
+	});
+});
 
 describe('mergeSettings', () => {
 	it('returns defaults for empty input', () => {
