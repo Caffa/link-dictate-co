@@ -78,6 +78,37 @@ function renderChips(aliases: string[]): FakeEl {
 	return list;
 }
 
+// --- accent text-coloring helpers ---
+function renderTheme(
+	theme: 'chips' | 'spine' | 'cards',
+	overrides: Partial<ThemeRowModel> = {},
+): FakeEl {
+	const list = new FakeEl('link-dictate-co-list ldc-theme-' + theme);
+	renderThemeRow(list as unknown as HTMLElement, theme, rowModel(overrides), {
+		onMain: () => {},
+		onAlias: () => {},
+	});
+	return list;
+}
+
+function findFirst(root: FakeEl, clsIncludes: string): FakeEl | undefined {
+	let found: FakeEl | undefined;
+	walk(root, (el) => {
+		if (!found && el.cls.includes(clsIncludes)) found = el;
+	});
+	return found;
+}
+
+// Alias insert targets are <button>s; 'ldc-chip' is also a substring of
+// container classes like 'ldc-chip-row'/'ldc-chip-hd', so filter by tag.
+function findButtons(root: FakeEl, clsIncludes: string): FakeEl[] {
+	const found: FakeEl[] = [];
+	walk(root, (el) => {
+		if (el.tag === 'button' && el.cls.includes(clsIncludes)) found.push(el);
+	});
+	return found;
+}
+
 describe('themeListClass', () => {
 	it('maps chips to the chips list scope class', () => {
 		expect(themeListClass('chips')).toBe('ldc-theme-chips');
@@ -126,5 +157,68 @@ describe('renderThemeRow listener contract', () => {
 		});
 		expect(grids).toBe(0);
 		expect(buttons).toBe(0);
+	});
+});
+
+describe('renderThemeRow accent text coloring', () => {
+	it('chips: accent colors target span and alias chips, count span stays muted', () => {
+		const list = renderTheme('chips', { accent: '#ff0000', aliases: ['alpha', 'beta'], count: 2 });
+		expect(findFirst(list, 'link-dictate-co-target')?.style.cssText).toContain(
+			'color:#ff0000 !important',
+		);
+		const chips = findButtons(list, 'ldc-chip');
+		expect(chips.length).toBe(2);
+		for (const chip of chips) {
+			expect(chip.style.cssText).toContain('color:#ff0000 !important');
+		}
+		expect(findFirst(list, 'link-dictate-co-count')?.style.cssText).toBe('');
+	});
+
+	it('spine: accent colors name span and pills, not folder/count/main container', () => {
+		const list = renderTheme('spine', {
+			accent: '#ff0000',
+			folder: 'Notes',
+			count: 2,
+			aliases: ['alpha'],
+		});
+		expect(findFirst(list, 'ldc-spine-name')?.style.cssText).toContain('color:#ff0000 !important');
+		const pills = findButtons(list, 'ldc-spine-pill');
+		expect(pills.length).toBe(1);
+		for (const pill of pills) {
+			expect(pill.style.cssText).toContain('color:#ff0000 !important');
+		}
+		expect(findFirst(list, 'ldc-spine-folder')?.style.cssText).toBe('');
+		expect(findFirst(list, 'ldc-spine-count')?.style.cssText).toBe('');
+		expect(findFirst(list, 'link-dictate-co-main')?.style.cssText).toBe('');
+	});
+
+	it('cards: accent colors name span and buttons, not folder/count/main container', () => {
+		const list = renderTheme('cards', {
+			accent: '#ff0000',
+			folder: 'Notes',
+			count: 2,
+			aliases: ['alpha'],
+		});
+		expect(findFirst(list, 'ldc-card-nm')?.style.cssText).toContain('color:#ff0000 !important');
+		const btns = findButtons(list, 'ldc-card-btn');
+		expect(btns.length).toBe(1);
+		for (const btn of btns) {
+			expect(btn.style.cssText).toContain('color:#ff0000 !important');
+		}
+		expect(findFirst(list, 'ldc-card-fol')?.style.cssText).toBe('');
+		expect(findFirst(list, 'ldc-card-count')?.style.cssText).toBe('');
+		expect(findFirst(list, 'link-dictate-co-main')?.style.cssText).toBe('');
+	});
+
+	it('null accent applies no inline color anywhere (all three themes)', () => {
+		for (const theme of ['chips', 'spine', 'cards'] as const) {
+			const list = renderTheme(theme, { aliases: ['alpha'], count: 1 });
+			expect(findFirst(list, 'link-dictate-co-target')?.style.cssText).toBe('');
+			const buttons = findButtons(list, 'ldc-chip');
+			expect(buttons.length).toBe(1); // exactly one alias insert target
+			for (const btn of buttons) {
+				expect(btn.style.cssText).toBe('');
+			}
+		}
 	});
 });

@@ -1,5 +1,6 @@
 // Per-theme row renderers for the link panel (chips / spine / cards layouts).
 // Pure DOM builders: no Handy imports, no plugin state.
+import { styleForColor } from './linkcolor-api';
 import type { DisplayTheme } from './settings-core';
 
 export interface ThemeRowModel {
@@ -47,6 +48,13 @@ function applyRowState(rowEl: HTMLElement, row: ThemeRowModel): void {
 	}
 }
 
+// Text elements (target span + alias buttons) take the accent inline too, as
+// the pre-theme renderer did at 723e9d6^ — styles.css only derives decorative
+// bars/tints from --ldc-accent. Null accent → no inline text style.
+function applyTextColor(el: HTMLElement, accent: string | null): void {
+	if (accent) el.style.cssText = styleForColor(accent);
+}
+
 // Insert must fire on pointerdown (not click): legacy commit a97a241 —
 // panel rebuilds can swallow the click before it completes.
 function bindInsert(el: HTMLElement, action: () => void): void {
@@ -79,7 +87,8 @@ function renderChipsRow(
 	applyRowState(rowEl, row);
 
 	const main = rowEl.createDiv({ cls: 'link-dictate-co-main ldc-chip-hd' });
-	main.createSpan({ cls: 'link-dictate-co-target', text: row.base });
+	const targetSpan = main.createSpan({ cls: 'link-dictate-co-target', text: row.base });
+	applyTextColor(targetSpan, row.accent);
 	if (row.folder) {
 		main.createSpan({ cls: 'link-dictate-co-folder', text: row.folder });
 	}
@@ -93,6 +102,7 @@ function renderChipsRow(
 		const grid = rowEl.createDiv({ cls: 'ldc-chip-grid' });
 		for (const alias of row.aliases) {
 			const chip = grid.createEl('button', { cls: 'ldc-chip', text: alias });
+			applyTextColor(chip, row.accent);
 			bindAliasInsert(chip, () => handlers.onAlias(alias));
 		}
 	}
@@ -108,7 +118,11 @@ function renderSpineRow(
 	applyRowState(rowEl, row);
 
 	const main = rowEl.createDiv({ cls: 'link-dictate-co-main ldc-spine' });
-	main.createSpan({ cls: 'link-dictate-co-target ldc-spine-name', text: row.base });
+	const targetSpan = main.createSpan({
+		cls: 'link-dictate-co-target ldc-spine-name',
+		text: row.base,
+	});
+	applyTextColor(targetSpan, row.accent);
 	if (row.folder) {
 		main.createSpan({ cls: 'ldc-spine-folder', text: row.folder });
 	}
@@ -123,6 +137,7 @@ function renderSpineRow(
 	const col = rowEl.createDiv({ cls: 'ldc-spine-col' });
 	for (const alias of row.aliases) {
 		const pill = col.createEl('button', { cls: 'ldc-chip ldc-spine-pill', text: alias });
+		applyTextColor(pill, row.accent);
 		bindAliasInsert(pill, () => handlers.onAlias(alias));
 	}
 }
@@ -137,7 +152,11 @@ function renderCardsRow(
 	applyRowState(rowEl, row);
 
 	const main = rowEl.createDiv({ cls: 'link-dictate-co-main ldc-card-hd' });
-	main.createSpan({ cls: 'link-dictate-co-target ldc-card-nm', text: row.base });
+	const targetSpan = main.createSpan({
+		cls: 'link-dictate-co-target ldc-card-nm',
+		text: row.base,
+	});
+	applyTextColor(targetSpan, row.accent);
 	if (row.folder) {
 		main.createSpan({ cls: 'ldc-card-fol', text: row.folder });
 	}
@@ -151,6 +170,7 @@ function renderCardsRow(
 
 	for (const alias of row.aliases) {
 		const btn = rowEl.createEl('button', { cls: 'ldc-chip ldc-card-btn', text: alias });
+		applyTextColor(btn, row.accent);
 		bindAliasInsert(btn, () => handlers.onAlias(alias));
 	}
 }
