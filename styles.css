@@ -301,8 +301,12 @@ Obsidian CSS variables so light and dark themes both work. Accent comes from
 }
 
 .ldc-theme-chips .ldc-chip {
-	padding: 6px 12px;
+	/* Same interior padding and corner radius as the cards theme's
+	   .ldc-card-btn, so neither theme's box border crowds its text.
+	   Flex + grid-wrapping from the shared base stay intact. */
+	padding: 9px 12px;
 	font-size: var(--font-ui-small);
+	border-radius: var(--radius-s);
 }
 
 /* From-current marker: inset bar needs no layout space and uses the same
