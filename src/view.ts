@@ -34,7 +34,6 @@ import {
 	pickApi,
 	prepareLinkText,
 	safeGetColor,
-	styleForColor,
 	throttledDebugInvalidApi,
 	throttledDebugMissingApi,
 	type LinkColorerApi,
@@ -362,9 +361,7 @@ export class LinkDictateCoView extends ItemView {
 					folder,
 					count,
 					aliases,
-					firstAlias,
 					accent: color,
-					accentCss: color ? styleForColor(color) : null,
 					fromCurrent,
 				},
 				{

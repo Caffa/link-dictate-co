@@ -7,9 +7,7 @@ export interface ThemeRowModel {
 	folder: string | null;
 	count: number;
 	aliases: string[];
-	firstAlias: string | null;
 	accent: string | null;
-	accentCss: string | null;
 	fromCurrent: boolean;
 }
 
@@ -33,6 +31,10 @@ export function renderThemeRow(
 		case 'cards':
 			renderCardsRow(list, row, handlers);
 			break;
+		// Unknown future theme values fall back to the default chips layout.
+		default:
+			renderChipsRow(list, row, handlers);
+			break;
 	}
 }
 
@@ -54,6 +56,19 @@ function bindInsert(el: HTMLElement, action: () => void): void {
 	});
 }
 
+// Alias <button>s are focusable, so Enter/Space must activate them too.
+// No click handler: it would double-fire alongside the pointerdown binding.
+function bindAliasInsert(el: HTMLElement, action: () => void): void {
+	bindInsert(el, action);
+	el.addEventListener('keydown', (ev) => {
+		if (ev.key === 'Enter' || ev.key === ' ') {
+			ev.preventDefault();
+			if (ev.repeat) return;
+			action();
+		}
+	});
+}
+
 // B · tiny header + chip grid
 function renderChipsRow(
 	list: HTMLElement,
@@ -64,10 +79,7 @@ function renderChipsRow(
 	applyRowState(rowEl, row);
 
 	const main = rowEl.createDiv({ cls: 'link-dictate-co-main ldc-chip-hd' });
-	const target = main.createSpan({ cls: 'link-dictate-co-target', text: row.base });
-	if (row.accentCss) {
-		target.style.cssText = row.accentCss;
-	}
+	main.createSpan({ cls: 'link-dictate-co-target', text: row.base });
 	if (row.folder) {
 		main.createSpan({ cls: 'link-dictate-co-folder', text: row.folder });
 	}
@@ -76,10 +88,13 @@ function renderChipsRow(
 	}
 	bindInsert(main, handlers.onMain);
 
-	const grid = rowEl.createDiv({ cls: 'ldc-chip-grid' });
-	for (const alias of row.aliases) {
-		const chip = grid.createEl('button', { cls: 'ldc-chip', text: alias });
-		bindInsert(chip, () => handlers.onAlias(alias));
+	// No grid (and no phantom gap) when the row has no aliases.
+	if (row.aliases.length > 0) {
+		const grid = rowEl.createDiv({ cls: 'ldc-chip-grid' });
+		for (const alias of row.aliases) {
+			const chip = grid.createEl('button', { cls: 'ldc-chip', text: alias });
+			bindAliasInsert(chip, () => handlers.onAlias(alias));
+		}
 	}
 }
 
@@ -108,7 +123,7 @@ function renderSpineRow(
 	const col = rowEl.createDiv({ cls: 'ldc-spine-col' });
 	for (const alias of row.aliases) {
 		const pill = col.createEl('button', { cls: 'ldc-chip ldc-spine-pill', text: alias });
-		bindInsert(pill, () => handlers.onAlias(alias));
+		bindAliasInsert(pill, () => handlers.onAlias(alias));
 	}
 }
 
@@ -136,6 +151,6 @@ function renderCardsRow(
 
 	for (const alias of row.aliases) {
 		const btn = rowEl.createEl('button', { cls: 'ldc-chip ldc-card-btn', text: alias });
-		bindInsert(btn, () => handlers.onAlias(alias));
+		bindAliasInsert(btn, () => handlers.onAlias(alias));
 	}
 }
