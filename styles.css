@@ -179,10 +179,27 @@ Obsidian CSS variables so light and dark themes both work. Accent comes from
 	cursor: default;
 }
 
+/* Kill the legacy from-current bar (2px border + padding shift) on chips and
+   spine rows; cards are exempt — .ldc-card owns its own accent border strip
+   and the from-current rule below only widens it. */
+.ldc-theme-chips .link-dictate-co-row,
+.ldc-theme-spine .link-dictate-co-row {
+	border-left: none;
+	padding-left: 0;
+}
+
 .ldc-theme-chips .link-dictate-co-row:hover,
 .ldc-theme-spine .link-dictate-co-row:hover,
 .ldc-theme-cards .link-dictate-co-row:hover {
 	background: transparent;
+}
+
+/* Restored pointer affordance on the clickable areas the neutralize rule
+   above took it away from. */
+.ldc-theme-chips .link-dictate-co-main,
+.ldc-theme-spine .ldc-spine,
+.ldc-theme-cards .ldc-card-hd {
+	cursor: pointer;
 }
 
 /* Shared alias-button base across all themes. */
@@ -199,6 +216,15 @@ Obsidian CSS variables so light and dark themes both work. Accent comes from
 		background-color 0.15s ease,
 		border-color 0.15s ease,
 		outline-color 0.15s ease;
+	/* Reset Obsidian's base button styling (inline-flex, fixed height,
+	   input shadow) that would distort the chip layout. */
+	display: flex;
+	align-items: center;
+	justify-content: flex-start;
+	height: auto;
+	min-height: 0;
+	line-height: 1.2;
+	box-shadow: none;
 }
 
 .ldc-theme-chips .ldc-chip:hover,
@@ -228,6 +254,8 @@ Obsidian CSS variables so light and dark themes both work. Accent comes from
 		var(--ldc-accent, var(--interactive-accent)) 60%,
 		transparent
 	);
+	/* Keep Obsidian's base button focus ring from stacking with the outline. */
+	box-shadow: none;
 }
 
 /* --- B · chips: tiny header + wrapping chip grid --- */
@@ -275,6 +303,12 @@ Obsidian CSS variables so light and dark themes both work. Accent comes from
 .ldc-theme-chips .ldc-chip {
 	padding: 6px 12px;
 	font-size: var(--font-ui-small);
+}
+
+/* From-current marker: inset bar needs no layout space and uses the same
+   --ldc-accent source as the chips' hover/border tints. */
+.ldc-theme-chips .link-dictate-co-from-current {
+	box-shadow: inset 2px 0 0 var(--ldc-accent, var(--interactive-accent));
 }
 
 /* --- A · spine: vertical name rail + alias pills --- */
@@ -354,6 +388,8 @@ Obsidian CSS variables so light and dark themes both work. Accent comes from
 }
 
 .ldc-theme-spine .ldc-spine-pill {
+	/* display: block (not the shared flex reset) so text-overflow works. */
+	display: block;
 	border-radius: 999px;
 	padding: 8px 14px;
 	text-align: left;
@@ -425,6 +461,8 @@ Obsidian CSS variables so light and dark themes both work. Accent comes from
 }
 
 .ldc-theme-cards .ldc-card-btn {
+	/* display: block (not the shared flex reset) so text-overflow works. */
+	display: block;
 	width: 100%;
 	padding: 9px 12px;
 	text-align: left;
