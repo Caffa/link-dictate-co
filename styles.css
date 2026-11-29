@@ -414,9 +414,16 @@ Obsidian CSS variables so light and dark themes both work. Accent comes from
 	border: 1px solid var(--background-modifier-border);
 	border-left: 3px solid var(--ldc-accent, var(--interactive-accent));
 	border-radius: var(--radius-m);
-	padding: 10px;
+	/* Comfortable interior padding so the box edges never crowd the
+	   small-caps title or the first alias button. Left side adds 3px on
+	   top of the 14px side clearance to compensate for the heavier
+	   accent strip. */
+	padding: 12px 14px;
+	padding-left: 17px;
 	display: flex;
 	flex-direction: column;
+	/* Vertical rhythm: 6px between consecutive buttons; header → first
+	   button is 8px via the header's extra 2px margin below. */
 	gap: 6px;
 }
 
@@ -475,4 +482,7 @@ Obsidian CSS variables so light and dark themes both work. Accent comes from
 
 .ldc-theme-cards .link-dictate-co-from-current {
 	border-left-width: 5px;
+	/* Same element as .ldc-card: the strip is 5px here, so bump the left
+	   padding to keep the 14px text clearance past the strip. */
+	padding-left: 19px;
 }
