@@ -1,3 +1,5 @@
+export type DisplayTheme = 'chips' | 'spine' | 'cards';
+
 export interface LinkDictateCoSettings {
 	port: number;
 	secret: string;
@@ -8,6 +10,7 @@ export interface LinkDictateCoSettings {
 	linkFilters: string;
 	aliasMode: 'all' | 'used';
 	sortMode: 'position' | 'frequency';
+	displayTheme: DisplayTheme;
 }
 
 export const DEFAULT_SETTINGS: LinkDictateCoSettings = {
@@ -20,6 +23,7 @@ export const DEFAULT_SETTINGS: LinkDictateCoSettings = {
 	linkFilters: '',
 	aliasMode: 'used',
 	sortMode: 'position',
+	displayTheme: 'chips',
 };
 
 export function mergeSettings(input: unknown): LinkDictateCoSettings {
@@ -68,6 +72,12 @@ export function mergeSettings(input: unknown): LinkDictateCoSettings {
 	if ('sortMode' in raw) {
 		const mode = String(raw.sortMode);
 		out.sortMode = mode === 'position' || mode === 'frequency' ? mode : 'position';
+	}
+
+	if ('displayTheme' in raw) {
+		const theme = String(raw.displayTheme);
+		out.displayTheme =
+			theme === 'chips' || theme === 'spine' || theme === 'cards' ? theme : 'chips';
 	}
 
 	return out;

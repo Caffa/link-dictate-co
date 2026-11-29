@@ -23,6 +23,7 @@ describe('mergeSettings', () => {
 			linkFilters: '',
 			aliasMode: 'used',
 			sortMode: 'position',
+			displayTheme: 'chips',
 		});
 		expect(result).not.toHaveProperty('extra');
 	});
@@ -84,6 +85,31 @@ describe('mergeSettings', () => {
 			expect(mergeSettings({ sortMode: 123 }).sortMode).toBe('position');
 			expect(mergeSettings({ sortMode: true }).sortMode).toBe('position');
 			expect(mergeSettings({ sortMode: null }).sortMode).toBe('position');
+		});
+	});
+
+	describe('displayTheme', () => {
+		it('defaults to chips', () => {
+			expect(mergeSettings({}).displayTheme).toBe('chips');
+			expect(DEFAULT_SETTINGS.displayTheme).toBe('chips');
+		});
+
+		it('preserves valid spine and cards values', () => {
+			expect(mergeSettings({ displayTheme: 'spine' }).displayTheme).toBe('spine');
+			expect(mergeSettings({ displayTheme: 'cards' }).displayTheme).toBe('cards');
+			expect(mergeSettings({ displayTheme: 'chips' }).displayTheme).toBe('chips');
+		});
+
+		it('coerces invalid strings to chips', () => {
+			expect(mergeSettings({ displayTheme: 'classic' }).displayTheme).toBe('chips');
+			expect(mergeSettings({ displayTheme: 'CARDS' }).displayTheme).toBe('chips');
+			expect(mergeSettings({ displayTheme: 'B' }).displayTheme).toBe('chips');
+		});
+
+		it('coerces non-string values to chips', () => {
+			expect(mergeSettings({ displayTheme: 123 }).displayTheme).toBe('chips');
+			expect(mergeSettings({ displayTheme: null }).displayTheme).toBe('chips');
+			expect(mergeSettings({ displayTheme: true }).displayTheme).toBe('chips');
 		});
 	});
 
