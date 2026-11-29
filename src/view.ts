@@ -40,6 +40,7 @@ import {
 	type LinkColorerApi,
 } from './linkcolor-api';
 import { VIEW_TYPE_LINK_DICTATE_CO } from './refresh-guard';
+import { renderThemeRow, themeListClass } from './view-themes';
 
 const VAULT_LINK_LIMIT = 25;
 const POLL_INTERVAL_MS = 2000;
@@ -331,6 +332,7 @@ export class LinkDictateCoView extends ItemView {
 		});
 
 		const list = section.createDiv({ cls: 'link-dictate-co-list' });
+		list.addClass(themeListClass(this.plugin.settings.displayTheme));
 
 		if (rows.length === 0) {
 			list.createDiv({
@@ -347,54 +349,29 @@ export class LinkDictateCoView extends ItemView {
 			const { target, count, fromCurrent } = row;
 			const aliases = this.getAliases(target, usedAliases);
 			const firstAlias = aliases[0] ?? null;
-			const rowEl = list.createDiv({ cls: 'link-dictate-co-row' });
-			if (fromCurrent) {
-				rowEl.addClass('link-dictate-co-from-current');
-			}
 			const base = basenameOfTarget(target);
 			const displayBase = filters.length > 0 ? trimFilterFromBasename(base, filters) : base;
-
-			const main = rowEl.createDiv({ cls: 'link-dictate-co-main' });
-			const wrap = main.createDiv({ cls: 'link-dictate-co-target-wrap' });
-			const targetSpan = wrap.createSpan({
-				cls: 'link-dictate-co-target',
-				text: displayBase,
-			});
-
-			if (collisions.has(base)) {
-				const folder = parentDirOf(target);
-				if (folder) {
-					wrap.createSpan({ cls: 'link-dictate-co-folder', text: folder });
-				}
-			}
-
-			if (count > 0) {
-				main.createSpan({ cls: 'link-dictate-co-count', text: String(count) });
-			}
-
+			const folder = collisions.has(base) ? parentDirOf(target) : null;
 			const color = this.getCachedColor(target, api, colorCache);
-			if (color) {
-				targetSpan.style.cssText = styleForColor(color);
-			}
 
-			main.addEventListener('pointerdown', (ev) => {
-				if (ev.button !== 0) return;
-				void this.handleInsert(target, firstAlias);
-			});
-
-			for (const alias of aliases) {
-				const aliasRow = rowEl.createDiv({
-					cls: 'link-dictate-co-alias-row',
-					text: alias,
-				});
-				if (color) {
-					aliasRow.style.cssText = styleForColor(color);
-				}
-				aliasRow.addEventListener('pointerdown', (ev) => {
-					if (ev.button !== 0) return;
-					void this.handleInsert(target, alias, true);
-				});
-			}
+			renderThemeRow(
+				list,
+				this.plugin.settings.displayTheme,
+				{
+					base: displayBase,
+					folder,
+					count,
+					aliases,
+					firstAlias,
+					accent: color,
+					accentCss: color ? styleForColor(color) : null,
+					fromCurrent,
+				},
+				{
+					onMain: () => void this.handleInsert(target, firstAlias),
+					onAlias: (alias) => void this.handleInsert(target, alias, true),
+				},
+			);
 		}
 
 		return true;
