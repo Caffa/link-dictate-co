@@ -129,6 +129,22 @@ export class LinkDictateCoSettingTab extends PluginSettingTab {
 		}
 
 		new Setting(containerEl)
+			.setName('Link ordering')
+			.setDesc('How current-note links are ordered in the panel.')
+			.addDropdown((dropdown) =>
+				dropdown
+					.addOption('position', 'Recently used in current note')
+					.addOption('frequency', 'Frequency')
+					.setValue(this.plugin.settings.sortMode)
+					.onChange(async (value) => {
+						const mode = value as 'position' | 'frequency';
+						this.plugin.settings.sortMode = mode;
+						await this.plugin.saveData(this.plugin.settings);
+						this.plugin.refreshView();
+					}),
+			);
+
+		new Setting(containerEl)
 			.setName('Alias display')
 			.setDesc('Which aliases to show as sub-rows.')
 			.addDropdown((dropdown) =>

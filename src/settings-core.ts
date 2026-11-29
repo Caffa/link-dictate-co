@@ -7,6 +7,7 @@ export interface LinkDictateCoSettings {
 	showVaultWide: boolean;
 	linkFilters: string;
 	aliasMode: 'all' | 'used';
+	sortMode: 'position' | 'frequency';
 }
 
 export const DEFAULT_SETTINGS: LinkDictateCoSettings = {
@@ -18,6 +19,7 @@ export const DEFAULT_SETTINGS: LinkDictateCoSettings = {
 	showVaultWide: true,
 	linkFilters: '',
 	aliasMode: 'used',
+	sortMode: 'position',
 };
 
 export function mergeSettings(input: unknown): LinkDictateCoSettings {
@@ -61,6 +63,11 @@ export function mergeSettings(input: unknown): LinkDictateCoSettings {
 	if ('aliasMode' in raw) {
 		const mode = String(raw.aliasMode);
 		out.aliasMode = mode === 'all' || mode === 'used' ? mode : 'used';
+	}
+
+	if ('sortMode' in raw) {
+		const mode = String(raw.sortMode);
+		out.sortMode = mode === 'position' || mode === 'frequency' ? mode : 'position';
 	}
 
 	return out;

@@ -22,6 +22,7 @@ describe('mergeSettings', () => {
 			showVaultWide: true,
 			linkFilters: '',
 			aliasMode: 'used',
+			sortMode: 'position',
 		});
 		expect(result).not.toHaveProperty('extra');
 	});
@@ -60,6 +61,29 @@ describe('mergeSettings', () => {
 			expect(mergeSettings({ showSameFolder: 1 }).showSameFolder).toBe(true);
 			expect(mergeSettings({ showVaultWide: null }).showVaultWide).toBe(true);
 			expect(mergeSettings({ showCurrentNote: undefined }).showCurrentNote).toBe(true);
+		});
+	});
+
+	describe('sortMode', () => {
+		it('defaults to position', () => {
+			expect(mergeSettings({}).sortMode).toBe('position');
+			expect(DEFAULT_SETTINGS.sortMode).toBe('position');
+		});
+
+		it('preserves a valid frequency value', () => {
+			expect(mergeSettings({ sortMode: 'frequency' }).sortMode).toBe('frequency');
+			expect(mergeSettings({ sortMode: 'position' }).sortMode).toBe('position');
+		});
+
+		it('coerces invalid strings to position', () => {
+			expect(mergeSettings({ sortMode: 'recent' }).sortMode).toBe('position');
+			expect(mergeSettings({ sortMode: 'POSITION' }).sortMode).toBe('position');
+		});
+
+		it('coerces non-string values to position', () => {
+			expect(mergeSettings({ sortMode: 123 }).sortMode).toBe('position');
+			expect(mergeSettings({ sortMode: true }).sortMode).toBe('position');
+			expect(mergeSettings({ sortMode: null }).sortMode).toBe('position');
 		});
 	});
 
