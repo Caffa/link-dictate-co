@@ -240,6 +240,60 @@ describe('mergeCurrentAndFolderRows', () => {
 			{ target: 'B.md', count: 0, fromCurrent: true },
 		]);
 	});
+
+	it('orders current rows by position desc, overriding folder counts', () => {
+		const current = ['Beta.md', 'Alpha.md'];
+		const folder = [
+			{ target: 'Beta.md', count: 9 },
+			{ target: 'Alpha.md', count: 1 },
+		];
+		const positions = new Map([
+			['Alpha.md', 100],
+			['Beta.md', 20],
+		]);
+		const result = mergeCurrentAndFolderRows(current, folder, positions);
+		expect(result.map((r) => r.target)).toEqual(['Alpha.md', 'Beta.md']);
+		expect(result.map((r) => r.count)).toEqual([1, 9]);
+	});
+
+	it('keeps missing-position current targets ahead of folder-only rows', () => {
+		const current = ['Ghost.md', 'Alpha.md'];
+		const folder = [
+			{ target: 'Beta.md', count: 5 },
+			{ target: 'Alpha.md', count: 2 },
+		];
+		const positions = new Map([['Alpha.md', 10]]);
+		const result = mergeCurrentAndFolderRows(current, folder, positions);
+		expect(result.map((r) => r.target)).toEqual(['Alpha.md', 'Ghost.md', 'Beta.md']);
+		expect(result.filter((r) => r.fromCurrent).map((r) => r.target)).toEqual([
+			'Alpha.md',
+			'Ghost.md',
+		]);
+	});
+
+	it('breaks equal positions by basename alpha and keeps folder rows count-desc', () => {
+		const current = ['B.md', 'A.md'];
+		const folder = [
+			{ target: 'Gamma.md', count: 7 },
+			{ target: 'Zeta.md', count: 3 },
+		];
+		const positions = new Map([
+			['A.md', 5],
+			['B.md', 5],
+		]);
+		const result = mergeCurrentAndFolderRows(current, folder, positions);
+		expect(result.map((r) => r.target)).toEqual(['A.md', 'B.md', 'Gamma.md', 'Zeta.md']);
+	});
+
+	it('keeps the legacy folder-count order when positions is omitted', () => {
+		const current = ['Zeta.md', 'Alpha.md', 'Beta.md'];
+		const folder = [
+			{ target: 'Beta.md', count: 5 },
+			{ target: 'Alpha.md', count: 4 },
+		];
+		const result = mergeCurrentAndFolderRows(current, folder);
+		expect(result.map((r) => r.target)).toEqual(['Beta.md', 'Alpha.md', 'Zeta.md']);
+	});
 });
 
 describe('trimFilterFromBasename', () => {

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'bun:test';
-import { currentNoteLinks, frequentLinks, sameFolderLinks } from '../src/links';
+import {
+	currentNoteLinks,
+	frequentLinks,
+	lastOffsetsByTarget,
+	rankByPosition,
+	sameFolderLinks,
+	type LinkOccurrence,
+} from '../src/links';
 
 describe('frequentLinks', () => {
 	it('sums counts across sources', () => {
@@ -47,6 +54,96 @@ describe('currentNoteLinks', () => {
 
 	it('returns empty array for unknown path', () => {
 		expect(currentNoteLinks({ 'note.md': { Alpha: 1 } }, 'missing.md')).toEqual([]);
+	});
+});
+
+describe('lastOffsetsByTarget', () => {
+	const resolve = (linkpath: string): string | null => {
+		switch (linkpath) {
+			case 'Alpha':
+				return 'Alpha.md';
+			case 'Beta':
+				return 'Worldbuilding/Beta.md';
+			default:
+				return null;
+		}
+	};
+
+	it('keeps the maximum offset per resolved target', () => {
+		const occurrences: LinkOccurrence[] = [
+			{ link: 'Alpha', offset: 10 },
+			{ link: 'Alpha', offset: 40 },
+			{ link: 'Beta', offset: 20 },
+		];
+		const offsets = lastOffsetsByTarget(occurrences, resolve);
+		expect(offsets.get('Alpha.md')).toBe(40);
+		expect(offsets.get('Worldbuilding/Beta.md')).toBe(20);
+	});
+
+	it('skips occurrences that resolve to null', () => {
+		const occurrences: LinkOccurrence[] = [
+			{ link: 'Ghost', offset: 5 },
+			{ link: 'Alpha', offset: 7 },
+		];
+		const offsets = lastOffsetsByTarget(occurrences, resolve);
+		expect(offsets.size).toBe(1);
+		expect(offsets.get('Alpha.md')).toBe(7);
+	});
+
+	it('strips #subpath before resolving', () => {
+		const occurrences: LinkOccurrence[] = [{ link: 'Alpha#Section', offset: 99 }];
+		const offsets = lastOffsetsByTarget(occurrences, resolve);
+		expect(offsets.get('Alpha.md')).toBe(99);
+	});
+
+	it('skips empty linkpaths', () => {
+		const occurrences: LinkOccurrence[] = [
+			{ link: '#Just a heading', offset: 3 },
+			{ link: '', offset: 4 },
+		];
+		expect(lastOffsetsByTarget(occurrences, resolve).size).toBe(0);
+	});
+
+	it('returns an empty map for no occurrences', () => {
+		expect(lastOffsetsByTarget([], resolve).size).toBe(0);
+	});
+});
+
+describe('rankByPosition', () => {
+	it('sorts by position descending', () => {
+		const positions = new Map([
+			['A.md', 10],
+			['B.md', 50],
+			['C.md', 30],
+		]);
+		expect(rankByPosition(['A.md', 'B.md', 'C.md'], positions)).toEqual(['B.md', 'C.md', 'A.md']);
+	});
+
+	it('puts missing positions last with alphabetical tie', () => {
+		const positions = new Map([['B.md', 10]]);
+		expect(rankByPosition(['Zeta.md', 'B.md', 'Alpha.md'], positions)).toEqual([
+			'B.md',
+			'Alpha.md',
+			'Zeta.md',
+		]);
+	});
+
+	it('breaks equal positions alphabetically', () => {
+		const positions = new Map([
+			['B.md', 10],
+			['A.md', 10],
+		]);
+		expect(rankByPosition(['B.md', 'A.md'], positions)).toEqual(['A.md', 'B.md']);
+	});
+
+	it('does not mutate the input array', () => {
+		const positions = new Map([
+			['A.md', 1],
+			['B.md', 2],
+		]);
+		const input = ['A.md', 'B.md'];
+		rankByPosition(input, positions);
+		expect(input).toEqual(['A.md', 'B.md']);
 	});
 });
 

@@ -7,7 +7,15 @@ import {
 import type LinkDictateCoPlugin from './plugin';
 import { HandyClient } from './handy-client';
 import { requestUrlTransport } from './transport';
-import { currentNoteLinks, frequentLinks, sameFolderLinks, type FrequentLink } from './links';
+import {
+	currentNoteLinks,
+	frequentLinks,
+	lastOffsetsByTarget,
+	rankByPosition,
+	sameFolderLinks,
+	type FrequentLink,
+	type LinkOccurrence,
+} from './links';
 import { formatInsertToken } from './token';
 import {
 	basenameOfTarget,
@@ -167,6 +175,10 @@ export class LinkDictateCoView extends ItemView {
 		const colorCache = new Map<string, string>();
 		const filters = parseLinkFilters(settings.linkFilters);
 		const usedAliases = this.gatherUsedAliases(currentPath, resolved);
+		const positions =
+			settings.sortMode === 'position' && currentPath
+				? this.currentNoteLastPositions(currentPath)
+				: undefined;
 
 		const sameFolderUnfiltered =
 			settings.showSameFolder && activeFile
@@ -182,7 +194,7 @@ export class LinkDictateCoView extends ItemView {
 			const currentTargets = currentNoteLinks(resolved, currentPath).filter((target) =>
 				targetMatchesFilters(target, filters),
 			);
-			const merged = mergeCurrentAndFolderRows(currentTargets, sameFolderFiltered);
+			const merged = mergeCurrentAndFolderRows(currentTargets, sameFolderFiltered, positions);
 			this.currentHasLinks = this.renderSection(
 				this.currentSectionEl,
 				true,
@@ -199,7 +211,10 @@ export class LinkDictateCoView extends ItemView {
 				this.currentSectionEl,
 				settings.showCurrentNote,
 				'Current note',
-				currentNoteLinks(resolved, currentPath)
+				(positions
+					? rankByPosition(currentNoteLinks(resolved, currentPath), positions)
+					: currentNoteLinks(resolved, currentPath)
+				)
 					.filter((target) => targetMatchesFilters(target, filters))
 					.map((target) => ({ target, count: 0, fromCurrent: true })),
 				api,
@@ -239,6 +254,20 @@ export class LinkDictateCoView extends ItemView {
 		}
 
 		this.updateEmptyHint();
+	}
+
+	private currentNoteLastPositions(currentPath: string): Map<string, number> {
+		const cache = this.app.metadataCache.getCache(currentPath);
+		if (!cache) {
+			return new Map();
+		}
+		const occurrences: LinkOccurrence[] = [
+			...(cache.links ?? []),
+			...(cache.embeds ?? []),
+		].map((entry) => ({ link: entry.link, offset: entry.position.start.offset }));
+		return lastOffsetsByTarget(occurrences, (linkpath) => {
+			return this.app.metadataCache.getFirstLinkpathDest(linkpath, currentPath)?.path ?? null;
+		});
 	}
 
 	private gatherUsedAliases(

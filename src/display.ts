@@ -98,6 +98,7 @@ export interface MergedRow {
 export function mergeCurrentAndFolderRows(
 	currentTargets: string[],
 	folderRows: FrequentLink[],
+	positions?: Map<string, number>,
 ): MergedRow[] {
 	const folderCount = new Map<string, number>();
 	for (const { target, count } of folderRows) {
@@ -110,12 +111,22 @@ export function mergeCurrentAndFolderRows(
 		count: folderCount.get(target) ?? 0,
 		fromCurrent: true,
 	}));
-	currentPart.sort((a, b) => {
-		if (b.count !== a.count) {
-			return b.count - a.count;
-		}
-		return basenameOfTarget(a.target).localeCompare(basenameOfTarget(b.target));
-	});
+	if (positions) {
+		currentPart.sort((a, b) => {
+			const delta = (positions.get(b.target) ?? -1) - (positions.get(a.target) ?? -1);
+			if (delta !== 0) {
+				return delta;
+			}
+			return basenameOfTarget(a.target).localeCompare(basenameOfTarget(b.target));
+		});
+	} else {
+		currentPart.sort((a, b) => {
+			if (b.count !== a.count) {
+				return b.count - a.count;
+			}
+			return basenameOfTarget(a.target).localeCompare(basenameOfTarget(b.target));
+		});
+	}
 
 	const folderOnly: MergedRow[] = folderRows
 		.filter((row) => !currentSet.has(row.target))

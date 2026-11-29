@@ -30,6 +30,42 @@ export function frequentLinks(
 	return rankByCount(counts).slice(0, limit);
 }
 
+export interface LinkOccurrence {
+	link: string;
+	offset: number;
+}
+
+export function lastOffsetsByTarget(
+	occurrences: LinkOccurrence[],
+	resolve: (linkpath: string) => string | null,
+): Map<string, number> {
+	const offsets = new Map<string, number>();
+	for (const occ of occurrences) {
+		const linkpath = occ.link.split('#')[0];
+		if (!linkpath) {
+			continue;
+		}
+		const target = resolve(linkpath);
+		if (!target) {
+			continue;
+		}
+		offsets.set(target, Math.max(offsets.get(target) ?? -1, occ.offset));
+	}
+	return offsets;
+}
+
+export function rankByPosition(targets: string[], positions: Map<string, number>): string[] {
+	const sorted = [...targets];
+	sorted.sort((a, b) => {
+		const delta = (positions.get(b) ?? -1) - (positions.get(a) ?? -1);
+		if (delta !== 0) {
+			return delta;
+		}
+		return a.localeCompare(b);
+	});
+	return sorted;
+}
+
 function directoryOf(path: string): string {
 	const slash = path.lastIndexOf('/');
 	return slash === -1 ? '' : path.slice(0, slash);
