@@ -10,6 +10,7 @@ import { requestUrlTransport } from './transport';
 import {
 	DEFAULT_SETTINGS,
 	mergeSettings,
+	type DisplayTheme,
 	type LinkDictateCoSettings,
 } from './settings-core';
 
@@ -139,6 +140,23 @@ export class LinkDictateCoSettingTab extends PluginSettingTab {
 					.onChange(async (value) => {
 						const mode = value as 'position' | 'frequency';
 						this.plugin.settings.sortMode = mode;
+						await this.plugin.saveData(this.plugin.settings);
+						this.plugin.refreshView();
+					}),
+			);
+
+		new Setting(containerEl)
+			.setName('Panel theme')
+			.setDesc('Layout for the link list panel.')
+			.addDropdown((dropdown) =>
+				dropdown
+					.addOption('chips', 'Chips (B)')
+					.addOption('spine', 'Spine (A)')
+					.addOption('cards', 'Cards (C)')
+					.setValue(this.plugin.settings.displayTheme)
+					.onChange(async (value) => {
+						const theme = value as DisplayTheme;
+						this.plugin.settings.displayTheme = theme;
 						await this.plugin.saveData(this.plugin.settings);
 						this.plugin.refreshView();
 					}),
