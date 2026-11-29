@@ -1,6 +1,8 @@
 export type DisplayTheme = 'chips' | 'spine' | 'cards';
 
-export type SortMode = 'position' | 'frequency';
+export type SortMode = 'position' | 'frequency' | 'frequency-combined';
+
+export const SORT_MODES: readonly SortMode[] = ['position', 'frequency', 'frequency-combined'];
 
 export interface LinkDictateCoSettings {
 	port: number;
@@ -29,7 +31,22 @@ export const DEFAULT_SETTINGS: LinkDictateCoSettings = {
 };
 
 export function nextSortMode(mode: SortMode): SortMode {
-	return mode === 'position' ? 'frequency' : 'position';
+	const idx = SORT_MODES.indexOf(mode);
+	if (idx === -1) {
+		return 'position';
+	}
+	return SORT_MODES[(idx + 1) % SORT_MODES.length] as SortMode;
+}
+
+export function sortModeLabel(mode: SortMode): string {
+	switch (mode) {
+		case 'frequency':
+			return 'Frequency order';
+		case 'frequency-combined':
+			return 'Combined order';
+		default:
+			return 'Position order';
+	}
 }
 
 export function mergeSettings(input: unknown): LinkDictateCoSettings {
@@ -76,8 +93,8 @@ export function mergeSettings(input: unknown): LinkDictateCoSettings {
 	}
 
 	if ('sortMode' in raw) {
-		const mode = String(raw.sortMode);
-		out.sortMode = mode === 'position' || mode === 'frequency' ? mode : 'position';
+		const mode = raw.sortMode as SortMode;
+		out.sortMode = SORT_MODES.includes(mode) ? mode : 'position';
 	}
 
 	if ('displayTheme' in raw) {

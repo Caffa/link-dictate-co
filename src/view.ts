@@ -8,6 +8,7 @@ import type LinkDictateCoPlugin from './plugin';
 import { HandyClient } from './handy-client';
 import { requestUrlTransport } from './transport';
 import {
+	currentNoteCounts,
 	currentNoteLinks,
 	frequentLinks,
 	lastOffsetsByTarget,
@@ -39,7 +40,7 @@ import {
 	type LinkColorerApi,
 } from './linkcolor-api';
 import { VIEW_TYPE_LINK_DICTATE_CO } from './refresh-guard';
-import { nextSortMode } from './settings-core';
+import { nextSortMode, sortModeLabel } from './settings-core';
 import { renderThemeRow, themeListClass } from './view-themes';
 
 const VAULT_LINK_LIMIT = 25;
@@ -172,16 +173,12 @@ export class LinkDictateCoView extends ItemView {
 
 	private renderSortButton(): void {
 		const { sortMode } = this.plugin.settings;
-		this.sortToggleEl.setText(sortMode === 'frequency' ? 'Frequency order' : 'Position order');
-		const tooltip = `Click to switch to ${
-			sortMode === 'frequency' ? 'position' : 'frequency'
-		} ordering`;
+		this.sortToggleEl.setText(sortModeLabel(sortMode));
+		const tooltip = `Click to switch to ${sortModeLabel(nextSortMode(sortMode))}`;
 		this.sortToggleEl.setAttr('title', tooltip);
 		this.sortToggleEl.setAttr('aria-label', tooltip);
+		this.sortToggleEl.removeClasses(['ldc-sort-position', 'ldc-sort-frequency', 'ldc-sort-frequency-combined']);
 		this.sortToggleEl.addClass(`ldc-sort-${sortMode}`);
-		this.sortToggleEl.removeClass(
-			`ldc-sort-${sortMode === 'frequency' ? 'position' : 'frequency'}`,
-		);
 	}
 
 	private async handleToggleSortMode(): Promise<void> {
@@ -220,10 +217,12 @@ export class LinkDictateCoView extends ItemView {
 		if (settings.showCurrentNote && settings.showSameFolder) {
 			this.sameFolderSectionEl.empty();
 			this.sameFolderSectionEl.style.display = 'none';
-			const currentTargets = currentNoteLinks(resolved, currentPath).filter((target) =>
-				targetMatchesFilters(target, filters),
+			const currentCounts = new Map(
+				[...currentNoteCounts(resolved, currentPath)].filter(([target]) =>
+					targetMatchesFilters(target, filters),
+				),
 			);
-			const merged = mergeCurrentAndFolderRows(currentTargets, sameFolderFiltered, positions);
+			const merged = mergeCurrentAndFolderRows(currentCounts, sameFolderFiltered, settings.sortMode, positions);
 			this.currentHasLinks = this.renderSection(
 				this.currentSectionEl,
 				true,

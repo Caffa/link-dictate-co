@@ -91,13 +91,13 @@ export function sameFolderLinks(
 	return rankByCount(counts).slice(0, limit);
 }
 
-export function currentNoteLinks(
+export function currentNoteCounts(
 	resolved: Record<string, Record<string, number>>,
 	path: string,
-): string[] {
+): Map<string, number> {
 	const source = resolved[path];
 	if (!source) {
-		return [];
+		return new Map();
 	}
 
 	const entries = Object.entries(source);
@@ -108,5 +108,12 @@ export function currentNoteLinks(
 		return a[0].localeCompare(b[0]);
 	});
 
-	return entries.map(([target]) => target);
+	return new Map(entries);
+}
+
+export function currentNoteLinks(
+	resolved: Record<string, Record<string, number>>,
+	path: string,
+): string[] {
+	return [...currentNoteCounts(resolved, path).keys()];
 }

@@ -197,52 +197,11 @@ describe('targetMatchesFilters', () => {
 });
 
 describe('mergeCurrentAndFolderRows', () => {
-	it('puts current-note links first with folder counts, then folder-only links', () => {
-		const current = ['Zeta.md', 'Alpha.md', 'Beta.md'];
-		const folder = [
-			{ target: 'Beta.md', count: 5 },
-			{ target: 'Gamma.md', count: 4 },
-			{ target: 'Alpha.md', count: 4 },
-		];
-		expect(mergeCurrentAndFolderRows(current, folder)).toEqual([
-			{ target: 'Beta.md', count: 5, fromCurrent: true },
-			{ target: 'Alpha.md', count: 4, fromCurrent: true },
-			{ target: 'Zeta.md', count: 0, fromCurrent: true },
-			{ target: 'Gamma.md', count: 4, fromCurrent: false },
-		]);
-	});
-
-	it('sorts current-note links by folder count desc then basename alpha', () => {
-		const current = ['B.md', 'A.md'];
-		const folder = [
-			{ target: 'A.md', count: 2 },
-			{ target: 'B.md', count: 2 },
-		];
-		const result = mergeCurrentAndFolderRows(current, folder);
-		expect(result.map((r) => r.target)).toEqual(['A.md', 'B.md']);
-		expect(result.every((r) => r.fromCurrent)).toBe(true);
-	});
-
-	it('returns only folder rows when current list is empty', () => {
-		const folder = [
-			{ target: 'Beta.md', count: 2 },
-			{ target: 'Alpha.md', count: 1 },
-		];
-		expect(mergeCurrentAndFolderRows([], folder)).toEqual([
-			{ target: 'Beta.md', count: 2, fromCurrent: false },
-			{ target: 'Alpha.md', count: 1, fromCurrent: false },
-		]);
-	});
-
-	it('returns only current rows when folder list is empty', () => {
-		expect(mergeCurrentAndFolderRows(['A.md', 'B.md'], [])).toEqual([
-			{ target: 'A.md', count: 0, fromCurrent: true },
-			{ target: 'B.md', count: 0, fromCurrent: true },
-		]);
-	});
-
 	it('orders current rows by position desc, overriding folder counts', () => {
-		const current = ['Beta.md', 'Alpha.md'];
+		const current = new Map([
+			['Beta.md', 0],
+			['Alpha.md', 0],
+		]);
 		const folder = [
 			{ target: 'Beta.md', count: 9 },
 			{ target: 'Alpha.md', count: 1 },
@@ -251,19 +210,62 @@ describe('mergeCurrentAndFolderRows', () => {
 			['Alpha.md', 100],
 			['Beta.md', 20],
 		]);
-		const result = mergeCurrentAndFolderRows(current, folder, positions);
+		const result = mergeCurrentAndFolderRows(current, folder, 'position', positions);
 		expect(result.map((r) => r.target)).toEqual(['Alpha.md', 'Beta.md']);
 		expect(result.map((r) => r.count)).toEqual([1, 9]);
 	});
 
+	it('ignores heavy own counts when ranking by position', () => {
+		const current = new Map([
+			['Beta.md', 99],
+			['Alpha.md', 1],
+		]);
+		const positions = new Map([
+			['Alpha.md', 10],
+			['Beta.md', 2],
+		]);
+		const result = mergeCurrentAndFolderRows(current, [], 'position', positions);
+		expect(result.map((r) => r.target)).toEqual(['Alpha.md', 'Beta.md']);
+	});
+
+	it('badges position-mode rows with own + folder counts', () => {
+		const current = new Map([
+			['A.md', 2],
+			['B.md', 0],
+		]);
+		const folder = [
+			{ target: 'A.md', count: 0 },
+			{ target: 'B.md', count: 9 },
+		];
+		const positions = new Map([
+			['A.md', 2],
+			['B.md', 1],
+		]);
+		const result = mergeCurrentAndFolderRows(current, folder, 'position', positions);
+		expect(result.map((r) => r.target)).toEqual(['A.md', 'B.md']);
+		expect(result.map((r) => r.count)).toEqual([2, 9]);
+	});
+
+	it('treats missing positions as an empty map in position mode', () => {
+		const current = new Map([
+			['B.md', 50],
+			['A.md', 2],
+		]);
+		const result = mergeCurrentAndFolderRows(current, [], 'position');
+		expect(result.map((r) => r.target)).toEqual(['A.md', 'B.md']);
+	});
+
 	it('keeps missing-position current targets ahead of folder-only rows', () => {
-		const current = ['Ghost.md', 'Alpha.md'];
+		const current = new Map([
+			['Ghost.md', 0],
+			['Alpha.md', 0],
+		]);
 		const folder = [
 			{ target: 'Beta.md', count: 5 },
 			{ target: 'Alpha.md', count: 2 },
 		];
 		const positions = new Map([['Alpha.md', 10]]);
-		const result = mergeCurrentAndFolderRows(current, folder, positions);
+		const result = mergeCurrentAndFolderRows(current, folder, 'position', positions);
 		expect(result.map((r) => r.target)).toEqual(['Alpha.md', 'Ghost.md', 'Beta.md']);
 		expect(result.filter((r) => r.fromCurrent).map((r) => r.target)).toEqual([
 			'Alpha.md',
@@ -272,7 +274,10 @@ describe('mergeCurrentAndFolderRows', () => {
 	});
 
 	it('breaks equal positions by basename alpha and keeps folder rows count-desc', () => {
-		const current = ['B.md', 'A.md'];
+		const current = new Map([
+			['B.md', 0],
+			['A.md', 0],
+		]);
 		const folder = [
 			{ target: 'Gamma.md', count: 7 },
 			{ target: 'Zeta.md', count: 3 },
@@ -281,18 +286,95 @@ describe('mergeCurrentAndFolderRows', () => {
 			['A.md', 5],
 			['B.md', 5],
 		]);
-		const result = mergeCurrentAndFolderRows(current, folder, positions);
+		const result = mergeCurrentAndFolderRows(current, folder, 'position', positions);
 		expect(result.map((r) => r.target)).toEqual(['A.md', 'B.md', 'Gamma.md', 'Zeta.md']);
 	});
 
-	it('keeps the legacy folder-count order when positions is omitted', () => {
-		const current = ['Zeta.md', 'Alpha.md', 'Beta.md'];
+	it('ranks by own count first, even when folder counts are much heavier', () => {
+		const current = new Map([
+			['B.md', 3],
+			['A.md', 4],
+		]);
 		const folder = [
-			{ target: 'Beta.md', count: 5 },
-			{ target: 'Alpha.md', count: 4 },
+			{ target: 'B.md', count: 50 },
+			{ target: 'A.md', count: 0 },
 		];
-		const result = mergeCurrentAndFolderRows(current, folder);
-		expect(result.map((r) => r.target)).toEqual(['Beta.md', 'Alpha.md', 'Zeta.md']);
+		const result = mergeCurrentAndFolderRows(current, folder, 'frequency');
+		expect(result.map((r) => r.target)).toEqual(['A.md', 'B.md']);
+		expect(result.map((r) => r.count)).toEqual([4, 53]);
+	});
+
+	it('breaks own-count ties by folder count, overriding basename alpha', () => {
+		const current = new Map([
+			['A.md', 2],
+			['B.md', 2],
+			['C.md', 2],
+		]);
+		const folder = [
+			{ target: 'C.md', count: 0 },
+			{ target: 'A.md', count: 1 },
+			{ target: 'B.md', count: 3 },
+		];
+		const result = mergeCurrentAndFolderRows(current, folder, 'frequency');
+		expect(result.map((r) => r.target)).toEqual(['B.md', 'A.md', 'C.md']);
+		expect(result.map((r) => r.count)).toEqual([5, 3, 2]);
+	});
+
+	it('badges current rows with own + folder and folder-only rows with folder count', () => {
+		const current = new Map([['Current.md', 2]]);
+		const folder = [
+			{ target: 'Current.md', count: 3 },
+			{ target: 'Other.md', count: 5 },
+		];
+		const result = mergeCurrentAndFolderRows(current, folder, 'frequency');
+		expect(result).toEqual([
+			{ target: 'Current.md', count: 5, fromCurrent: true },
+			{ target: 'Other.md', count: 5, fromCurrent: false },
+		]);
+	});
+
+	it('returns only folder rows when current counts are empty', () => {
+		const folder = [
+			{ target: 'Beta.md', count: 2 },
+			{ target: 'Alpha.md', count: 1 },
+		];
+		expect(mergeCurrentAndFolderRows(new Map(), folder, 'frequency')).toEqual([
+			{ target: 'Beta.md', count: 2, fromCurrent: false },
+			{ target: 'Alpha.md', count: 1, fromCurrent: false },
+		]);
+	});
+
+	it('returns only current rows when the folder list is empty', () => {
+		const current = new Map([
+			['B.md', 2],
+			['A.md', 1],
+		]);
+		expect(mergeCurrentAndFolderRows(current, [], 'frequency')).toEqual([
+			{ target: 'B.md', count: 2, fromCurrent: true },
+			{ target: 'A.md', count: 1, fromCurrent: true },
+		]);
+	});
+
+	it('ranks combined mode by the own + folder sum, breaking ties by basename alpha', () => {
+		const current = new Map([
+			['B.md', 4],
+			['A.md', 2],
+		]);
+		const folder = [
+			{ target: 'A.md', count: 3 },
+			{ target: 'C.md', count: 4 },
+		];
+		const result = mergeCurrentAndFolderRows(current, folder, 'frequency-combined');
+		expect(result.map((r) => r.target)).toEqual(['A.md', 'B.md', 'C.md']);
+		expect(result.map((r) => r.count)).toEqual([5, 4, 4]);
+	});
+
+	it('always orders current rows before folder-only rows regardless of totals', () => {
+		const current = new Map([['A.md', 1]]);
+		const folder = [{ target: 'Zeta.md', count: 80 }];
+		const result = mergeCurrentAndFolderRows(current, folder, 'frequency-combined');
+		expect(result.map((r) => r.target)).toEqual(['A.md', 'Zeta.md']);
+		expect(result.map((r) => r.count)).toEqual([1, 80]);
 	});
 });
 

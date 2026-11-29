@@ -12,6 +12,7 @@ import {
 	mergeSettings,
 	type DisplayTheme,
 	type LinkDictateCoSettings,
+	type SortMode,
 } from './settings-core';
 
 export class LinkDictateCoSettingTab extends PluginSettingTab {
@@ -135,10 +136,11 @@ export class LinkDictateCoSettingTab extends PluginSettingTab {
 			.addDropdown((dropdown) =>
 				dropdown
 					.addOption('position', 'Recently used in current note')
-					.addOption('frequency', 'Frequency')
+					.addOption('frequency', 'Frequency (this note first)')
+					.addOption('frequency-combined', 'Combined (own + folder)')
 					.setValue(this.plugin.settings.sortMode)
 					.onChange(async (value) => {
-						const mode = value as 'position' | 'frequency';
+						const mode = value as SortMode;
 						this.plugin.settings.sortMode = mode;
 						await this.plugin.saveData(this.plugin.settings);
 						this.plugin.refreshView();

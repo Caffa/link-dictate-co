@@ -111,10 +111,15 @@ Link Dictate Co panel styles.
 	outline-offset: 2px;
 }
 
-/* Frequency state gets an accent tint so the two modes read distinctly. */
+/* Frequency and combined states get distinct accent tints so the three modes read distinctly. */
 .link-dictate-co-sort-toggle.ldc-sort-frequency {
 	color: var(--interactive-accent);
 	border-color: var(--interactive-accent);
+}
+
+.link-dictate-co-sort-toggle.ldc-sort-frequency-combined {
+	color: var(--color-cyan);
+	border-color: var(--color-cyan);
 }
 
 .link-dictate-co-list {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import {
+	currentNoteCounts,
 	currentNoteLinks,
 	frequentLinks,
 	lastOffsetsByTarget,
@@ -54,6 +55,23 @@ describe('currentNoteLinks', () => {
 
 	it('returns empty array for unknown path', () => {
 		expect(currentNoteLinks({ 'note.md': { Alpha: 1 } }, 'missing.md')).toEqual([]);
+	});
+});
+
+describe('currentNoteCounts', () => {
+	it('orders keys by own count desc then alphabetically', () => {
+		const resolved = {
+			'note.md': { Beta: 2, Delta: 2, Alpha: 1 },
+		};
+		const counts = currentNoteCounts(resolved, 'note.md');
+		expect([...counts.keys()]).toEqual(['Beta', 'Delta', 'Alpha']);
+		expect(counts.get('Beta')).toBe(2);
+		expect(counts.get('Delta')).toBe(2);
+		expect(counts.get('Alpha')).toBe(1);
+	});
+
+	it('returns an empty map for unknown path', () => {
+		expect(currentNoteCounts({ 'note.md': { Alpha: 1 } }, 'missing.md').size).toBe(0);
 	});
 });
 

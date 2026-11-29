@@ -3,32 +3,51 @@ import {
 	DEFAULT_SETTINGS,
 	mergeSettings,
 	nextSortMode,
+	SORT_MODES,
+	sortModeLabel,
 	type SortMode,
 } from '../src/settings-core';
 
 describe('nextSortMode', () => {
-	it('toggles position to frequency and back', () => {
-		const toggled = nextSortMode('position');
-		expect(toggled).toBe('frequency');
-		expect(nextSortMode(toggled)).toBe('position');
-	});
+	const asMode = (value: unknown): SortMode => value as SortMode;
 
-	it('keeps toggling position and frequency in a 2-cycle', () => {
+	it('cycles position → frequency → frequency-combined and back', () => {
 		let mode: SortMode = 'position';
 		mode = nextSortMode(mode);
 		expect(mode).toBe('frequency');
 		mode = nextSortMode(mode);
+		expect(mode).toBe('frequency-combined');
+		mode = nextSortMode(mode);
 		expect(mode).toBe('position');
 	});
 
-	it('survives a persistence round-trip through mergeSettings', () => {
-		expect(mergeSettings({ sortMode: nextSortMode('position') }).sortMode).toBe('frequency');
-		expect(mergeSettings({ sortMode: nextSortMode('frequency') }).sortMode).toBe('position');
+	it('survives persistence round-trips for all three modes', () => {
+		for (const mode of SORT_MODES) {
+			expect(mergeSettings({ sortMode: mode }).sortMode).toBe(mode);
+		}
+	});
+
+	it('unknown inputs fall back to position', () => {
+		expect(nextSortMode(asMode('recent'))).toBe('position');
+		expect(nextSortMode(asMode(123))).toBe('position');
+		expect(nextSortMode(asMode('POSITION'))).toBe('position');
+		expect(nextSortMode(asMode(null))).toBe('position');
+		expect(nextSortMode(asMode(true))).toBe('position');
 	});
 
 	it('a persisted unknown value still falls back to position', () => {
 		expect(mergeSettings({ sortMode: 'recent' }).sortMode).toBe('position');
 		expect(mergeSettings({ sortMode: 123 }).sortMode).toBe('position');
+		expect(mergeSettings({ sortMode: true }).sortMode).toBe('position');
+		expect(mergeSettings({ sortMode: null }).sortMode).toBe('position');
+	});
+});
+
+describe('sortModeLabel', () => {
+	it('labels each mode exactly', () => {
+		expect(sortModeLabel('position')).toBe('Position order');
+		expect(sortModeLabel('frequency')).toBe('Frequency order');
+		expect(sortModeLabel('frequency-combined')).toBe('Combined order');
 	});
 });
 
@@ -105,6 +124,10 @@ describe('mergeSettings', () => {
 		it('preserves a valid frequency value', () => {
 			expect(mergeSettings({ sortMode: 'frequency' }).sortMode).toBe('frequency');
 			expect(mergeSettings({ sortMode: 'position' }).sortMode).toBe('position');
+		});
+
+		it('preserves a valid frequency-combined value', () => {
+			expect(mergeSettings({ sortMode: 'frequency-combined' }).sortMode).toBe('frequency-combined');
 		});
 
 		it('coerces invalid strings to position', () => {

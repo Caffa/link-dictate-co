@@ -1,4 +1,5 @@
 import type { FrequentLink } from './links';
+import type { SortMode } from './settings-core';
 
 export function basenameOfTarget(path: string): string {
 	const withoutMd = path.endsWith('.md') ? path.slice(0, -3) : path;
@@ -96,8 +97,9 @@ export interface MergedRow {
 }
 
 export function mergeCurrentAndFolderRows(
-	currentTargets: string[],
+	currentCounts: Map<string, number>,
 	folderRows: FrequentLink[],
+	mode: SortMode,
 	positions?: Map<string, number>,
 ): MergedRow[] {
 	const folderCount = new Map<string, number>();
@@ -105,17 +107,32 @@ export function mergeCurrentAndFolderRows(
 		folderCount.set(target, count);
 	}
 
+	const currentTargets = [...currentCounts.keys()];
 	const currentSet = new Set(currentTargets);
 	const currentPart: MergedRow[] = currentTargets.map((target) => ({
 		target,
-		count: folderCount.get(target) ?? 0,
+		count: (currentCounts.get(target) ?? 0) + (folderCount.get(target) ?? 0),
 		fromCurrent: true,
 	}));
-	if (positions) {
+
+	if (mode === 'position') {
+		const pos = positions ?? new Map<string, number>();
 		currentPart.sort((a, b) => {
-			const delta = (positions.get(b.target) ?? -1) - (positions.get(a.target) ?? -1);
+			const delta = (pos.get(b.target) ?? -1) - (pos.get(a.target) ?? -1);
 			if (delta !== 0) {
 				return delta;
+			}
+			return basenameOfTarget(a.target).localeCompare(basenameOfTarget(b.target));
+		});
+	} else if (mode === 'frequency') {
+		currentPart.sort((a, b) => {
+			const ownDelta = (currentCounts.get(b.target) ?? 0) - (currentCounts.get(a.target) ?? 0);
+			if (ownDelta !== 0) {
+				return ownDelta;
+			}
+			const folderDelta = (folderCount.get(b.target) ?? 0) - (folderCount.get(a.target) ?? 0);
+			if (folderDelta !== 0) {
+				return folderDelta;
 			}
 			return basenameOfTarget(a.target).localeCompare(basenameOfTarget(b.target));
 		});
