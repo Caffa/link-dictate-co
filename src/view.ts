@@ -39,6 +39,7 @@ import {
 	type LinkColorerApi,
 } from './linkcolor-api';
 import { VIEW_TYPE_LINK_DICTATE_CO } from './refresh-guard';
+import { nextSortMode } from './settings-core';
 import { renderThemeRow, themeListClass } from './view-themes';
 
 const VAULT_LINK_LIMIT = 25;
@@ -50,6 +51,7 @@ export class LinkDictateCoView extends ItemView {
 	statusEl: HTMLElement;
 	sentLinksEl: HTMLElement;
 	pendingLinksEl: HTMLElement;
+	sortToggleEl: HTMLButtonElement;
 	currentSectionEl: HTMLElement;
 	sameFolderSectionEl: HTMLElement;
 	vaultSectionEl: HTMLElement;
@@ -63,9 +65,15 @@ export class LinkDictateCoView extends ItemView {
 		super(leaf);
 		this.plugin = plugin;
 		this.rootEl = this.contentEl.createDiv({ cls: 'link-dictate-co-container' });
-		this.statusEl = this.rootEl.createDiv({ cls: 'link-dictate-co-status ldc-idle' });
-		this.sentLinksEl = this.rootEl.createDiv({ cls: 'link-dictate-co-sent-links' });
-		this.pendingLinksEl = this.rootEl.createDiv({ cls: 'link-dictate-co-pending-links' });
+		const headerEl = this.rootEl.createDiv({ cls: 'link-dictate-co-header' });
+		this.statusEl = headerEl.createDiv({ cls: 'link-dictate-co-status ldc-idle' });
+		this.sentLinksEl = headerEl.createDiv({ cls: 'link-dictate-co-sent-links' });
+		this.pendingLinksEl = headerEl.createDiv({ cls: 'link-dictate-co-pending-links' });
+		this.sortToggleEl = headerEl.createEl('button', { cls: 'link-dictate-co-sort-toggle' });
+		this.sortToggleEl.addEventListener('click', () => {
+			void this.handleToggleSortMode();
+		});
+		this.renderSortButton();
 		this.currentSectionEl = this.rootEl.createDiv({ cls: 'link-dictate-co-section' });
 		this.sameFolderSectionEl = this.rootEl.createDiv({ cls: 'link-dictate-co-section' });
 		this.vaultSectionEl = this.rootEl.createDiv({ cls: 'link-dictate-co-section' });
@@ -160,6 +168,27 @@ export class LinkDictateCoView extends ItemView {
 				title: link.token,
 			});
 		}
+	}
+
+	private renderSortButton(): void {
+		const { sortMode } = this.plugin.settings;
+		this.sortToggleEl.setText(sortMode === 'frequency' ? 'Frequency order' : 'Position order');
+		const tooltip = `Click to switch to ${
+			sortMode === 'frequency' ? 'position' : 'frequency'
+		} ordering`;
+		this.sortToggleEl.setAttr('title', tooltip);
+		this.sortToggleEl.setAttr('aria-label', tooltip);
+		this.sortToggleEl.addClass(`ldc-sort-${sortMode}`);
+		this.sortToggleEl.removeClass(
+			`ldc-sort-${sortMode === 'frequency' ? 'position' : 'frequency'}`,
+		);
+	}
+
+	private async handleToggleSortMode(): Promise<void> {
+		this.plugin.settings.sortMode = nextSortMode(this.plugin.settings.sortMode);
+		await this.plugin.saveData(this.plugin.settings);
+		this.renderSortButton();
+		this.refresh();
 	}
 
 	refresh(currentOnly = false): void {

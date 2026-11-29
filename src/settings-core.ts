@@ -1,5 +1,7 @@
 export type DisplayTheme = 'chips' | 'spine' | 'cards';
 
+export type SortMode = 'position' | 'frequency';
+
 export interface LinkDictateCoSettings {
 	port: number;
 	secret: string;
@@ -9,7 +11,7 @@ export interface LinkDictateCoSettings {
 	showVaultWide: boolean;
 	linkFilters: string;
 	aliasMode: 'all' | 'used';
-	sortMode: 'position' | 'frequency';
+	sortMode: SortMode;
 	displayTheme: DisplayTheme;
 }
 
@@ -25,6 +27,10 @@ export const DEFAULT_SETTINGS: LinkDictateCoSettings = {
 	sortMode: 'position',
 	displayTheme: 'chips',
 };
+
+export function nextSortMode(mode: SortMode): SortMode {
+	return mode === 'position' ? 'frequency' : 'position';
+}
 
 export function mergeSettings(input: unknown): LinkDictateCoSettings {
 	const out = { ...DEFAULT_SETTINGS };
