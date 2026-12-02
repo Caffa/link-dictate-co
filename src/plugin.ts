@@ -46,7 +46,7 @@ export default class LinkDictateCoPlugin extends Plugin {
 			(leaf: WorkspaceLeaf) => new LinkDictateCoView(leaf, this),
 		);
 
-		this.addRibbonIcon('mic', 'Link Dictate Co', () => {
+		this.addRibbonIcon('link', 'Link Dictate Co', () => {
 			void this.activateView();
 		});
 

@@ -92,6 +92,10 @@ export class LinkDictateCoView extends ItemView {
 		return 'Link Dictate Co';
 	}
 
+	getIcon(): string {
+		return 'link';
+	}
+
 	async onOpen(): Promise<void> {
 		this.refresh();
 		this.renderSentLinks();
