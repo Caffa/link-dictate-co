@@ -5,7 +5,7 @@ import {
 	WorkspaceLeaf,
 } from 'obsidian';
 import type LinkDictateCoPlugin from './plugin';
-import { HandyClient } from './handy-client';
+import { HandyClient, type HandyState } from './handy-client';
 import { requestUrlTransport } from './transport';
 import {
 	currentNoteCounts,
@@ -40,7 +40,7 @@ import {
 	type LinkColorerApi,
 } from './linkcolor-api';
 import { VIEW_TYPE_LINK_DICTATE_CO } from './refresh-guard';
-import { nextSortMode, sortModeLabel } from './settings-core';
+import { nextSortMode, shouldOpenPanel, sortModeLabel } from './settings-core';
 import { renderThemeRow, themeListClass } from './view-themes';
 
 const VAULT_LINK_LIMIT = 25;
@@ -58,6 +58,7 @@ export class LinkDictateCoView extends ItemView {
 	vaultSectionEl: HTMLElement;
 	emptyHintEl: HTMLElement;
 	pollTimer?: number;
+	private lastHandyState?: HandyState;
 	private currentHasLinks = false;
 	private sameFolderHasLinks = false;
 	private vaultHasLinks = false;
@@ -123,6 +124,14 @@ export class LinkDictateCoView extends ItemView {
 
 	async pollState(): Promise<void> {
 		const state = await this.handyClient().state();
+
+		// Read settings live each poll so the toggle applies instantly. The stored
+		// previous state updates for every outcome so transitions stay stable.
+		if (shouldOpenPanel(this.lastHandyState, state, this.plugin.settings.openOnRecording)) {
+			await this.plugin.openPanelOnRecording();
+		}
+		this.lastHandyState = state;
+
 		this.statusEl.removeClasses(['ldc-idle', 'ldc-recording']);
 
 		if (state !== 'recording' && this.plugin.sentLinks.list().length > 0) {

@@ -1,3 +1,5 @@
+import type { HandyState } from './handy-client';
+
 export type DisplayTheme = 'chips' | 'spine' | 'cards';
 
 export type SortMode = 'position' | 'frequency' | 'frequency-combined';
@@ -15,6 +17,7 @@ export interface LinkDictateCoSettings {
 	aliasMode: 'all' | 'used';
 	sortMode: SortMode;
 	displayTheme: DisplayTheme;
+	openOnRecording: boolean;
 }
 
 export const DEFAULT_SETTINGS: LinkDictateCoSettings = {
@@ -28,6 +31,7 @@ export const DEFAULT_SETTINGS: LinkDictateCoSettings = {
 	aliasMode: 'used',
 	sortMode: 'position',
 	displayTheme: 'chips',
+	openOnRecording: true,
 };
 
 export function nextSortMode(mode: SortMode): SortMode {
@@ -47,6 +51,14 @@ export function sortModeLabel(mode: SortMode): string {
 		default:
 			return 'Position order';
 	}
+}
+
+export function shouldOpenPanel(
+	prevState: HandyState | undefined,
+	state: HandyState,
+	enabled: boolean,
+): boolean {
+	return enabled && prevState !== 'recording' && state === 'recording';
 }
 
 export function mergeSettings(input: unknown): LinkDictateCoSettings {
@@ -75,7 +87,12 @@ export function mergeSettings(input: unknown): LinkDictateCoSettings {
 		}
 	}
 
-	for (const key of ['showCurrentNote', 'showSameFolder', 'showVaultWide'] as const) {
+	for (const key of [
+		'showCurrentNote',
+		'showSameFolder',
+		'showVaultWide',
+		'openOnRecording',
+	] as const) {
 		if (key in raw && typeof raw[key] === 'boolean') {
 			out[key] = raw[key];
 		}

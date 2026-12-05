@@ -3,6 +3,7 @@ import {
 	DEFAULT_SETTINGS,
 	mergeSettings,
 	nextSortMode,
+	shouldOpenPanel,
 	SORT_MODES,
 	sortModeLabel,
 	type SortMode,
@@ -51,6 +52,43 @@ describe('sortModeLabel', () => {
 	});
 });
 
+describe('shouldOpenPanel', () => {
+	it('opens on the first recording seen (undefined previous state)', () => {
+		expect(shouldOpenPanel(undefined, 'recording', true)).toBe(true);
+	});
+
+	it('opens on idle → recording transitions', () => {
+		expect(shouldOpenPanel('idle', 'recording', true)).toBe(true);
+	});
+
+	it('opens on unauthorized → recording transitions', () => {
+		expect(shouldOpenPanel('unauthorized', 'recording', true)).toBe(true);
+	});
+
+	it('opens on down → recording transitions', () => {
+		expect(shouldOpenPanel('down', 'recording', true)).toBe(true);
+	});
+
+	it('does not re-open while recording continues', () => {
+		expect(shouldOpenPanel('recording', 'recording', true)).toBe(false);
+	});
+
+	it('never opens for non-recording states', () => {
+		expect(shouldOpenPanel('recording', 'idle', true)).toBe(false);
+		expect(shouldOpenPanel('down', 'idle', true)).toBe(false);
+		expect(shouldOpenPanel('idle', 'idle', true)).toBe(false);
+		expect(shouldOpenPanel(undefined, 'idle', true)).toBe(false);
+		expect(shouldOpenPanel(undefined, 'unauthorized', true)).toBe(false);
+		expect(shouldOpenPanel(undefined, 'down', true)).toBe(false);
+	});
+
+	it('does nothing when disabled', () => {
+		expect(shouldOpenPanel(undefined, 'recording', false)).toBe(false);
+		expect(shouldOpenPanel('idle', 'recording', false)).toBe(false);
+		expect(shouldOpenPanel('recording', 'recording', false)).toBe(false);
+	});
+});
+
 describe('mergeSettings', () => {
 	it('returns defaults for empty input', () => {
 		expect(mergeSettings({})).toEqual(DEFAULT_SETTINGS);
@@ -74,6 +112,7 @@ describe('mergeSettings', () => {
 			aliasMode: 'used',
 			sortMode: 'position',
 			displayTheme: 'chips',
+			openOnRecording: true,
 		});
 		expect(result).not.toHaveProperty('extra');
 	});
@@ -164,6 +203,25 @@ describe('mergeSettings', () => {
 			expect(mergeSettings({ displayTheme: 123 }).displayTheme).toBe('chips');
 			expect(mergeSettings({ displayTheme: null }).displayTheme).toBe('chips');
 			expect(mergeSettings({ displayTheme: true }).displayTheme).toBe('chips');
+		});
+	});
+
+	describe('openOnRecording', () => {
+		it('defaults to true', () => {
+			expect(mergeSettings({}).openOnRecording).toBe(true);
+			expect(DEFAULT_SETTINGS.openOnRecording).toBe(true);
+		});
+
+		it('preserves valid boolean values', () => {
+			expect(mergeSettings({ openOnRecording: false }).openOnRecording).toBe(false);
+			expect(mergeSettings({ openOnRecording: true }).openOnRecording).toBe(true);
+		});
+
+		it('coerces non-boolean values to the default', () => {
+			expect(mergeSettings({ openOnRecording: 'yes' }).openOnRecording).toBe(true);
+			expect(mergeSettings({ openOnRecording: 1 }).openOnRecording).toBe(true);
+			expect(mergeSettings({ openOnRecording: null }).openOnRecording).toBe(true);
+			expect(mergeSettings({ openOnRecording: undefined }).openOnRecording).toBe(true);
 		});
 	});
 

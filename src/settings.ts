@@ -87,6 +87,18 @@ export class LinkDictateCoSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
+			.setName('Open panel when recording starts')
+			.setDesc('Reveal the panel when Handy starts recording.')
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.openOnRecording)
+					.onChange(async (value) => {
+						this.plugin.settings.openOnRecording = value;
+						await this.plugin.saveData(this.plugin.settings);
+					}),
+			);
+
+		new Setting(containerEl)
 			.setName('Panel sections')
 			.setHeading();
 

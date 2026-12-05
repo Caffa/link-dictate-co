@@ -190,4 +190,13 @@ export default class LinkDictateCoPlugin extends Plugin {
 		await leaf.setViewState({ type: VIEW_TYPE_LINK_DICTATE_CO, active: true });
 		workspace.revealLeaf(leaf);
 	}
+
+	// Called by the view's state poll when Handy transitions into recording.
+	// Revealing the panel makes it the active leaf and would steal editor focus
+	// exactly when dictation starts; refocus hands it back so Handy's text keeps
+	// landing in the note (same pattern as drainPendingLinks / handleInsert).
+	async openPanelOnRecording(): Promise<void> {
+		await this.activateView();
+		this.editorFocus.refocus();
+	}
 }

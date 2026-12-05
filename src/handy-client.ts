@@ -12,6 +12,8 @@ export interface TransportResponse {
 
 export type Transport = (req: TransportRequest) => Promise<TransportResponse>;
 
+export type HandyState = 'recording' | 'idle' | 'unauthorized' | 'down';
+
 export class HandyClient {
 	port: number;
 	secret: string;
@@ -53,7 +55,7 @@ export class HandyClient {
 		}
 	}
 
-	async state(): Promise<'recording' | 'idle' | 'unauthorized' | 'down'> {
+	async state(): Promise<HandyState> {
 		try {
 			const response = await this.transport({
 				method: 'GET',
