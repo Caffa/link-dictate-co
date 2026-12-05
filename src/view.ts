@@ -125,12 +125,19 @@ export class LinkDictateCoView extends ItemView {
 	async pollState(): Promise<void> {
 		const state = await this.handyClient().state();
 
-		// Read settings live each poll so the toggle applies instantly. The stored
-		// previous state updates for every outcome so transitions stay stable.
-		if (shouldOpenPanel(this.lastHandyState, state, this.plugin.settings.openOnRecording)) {
+		// Read settings live each poll so the toggle applies instantly. The decision
+		// reads the previous poll's stored state; the new state is stored
+		// synchronously BEFORE awaiting the reveal, so overlapping polls can't
+		// double-fire and a thrown reveal can't leave a stale prev re-firing.
+		const shouldReveal = shouldOpenPanel(
+			this.lastHandyState,
+			state,
+			this.plugin.settings.openOnRecording,
+		);
+		this.lastHandyState = state;
+		if (shouldReveal) {
 			await this.plugin.openPanelOnRecording();
 		}
-		this.lastHandyState = state;
 
 		this.statusEl.removeClasses(['ldc-idle', 'ldc-recording']);
 
