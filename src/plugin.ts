@@ -7,8 +7,8 @@ import {
 import {
 	DEFAULT_SETTINGS,
 	mergeSettings,
-	type LinkDictateCoSettings,
 	PanelOpenDecider,
+	type LinkDictateCoSettings,
 } from './settings-core';
 import { LinkDictateCoSettingTab } from './settings';
 import { LinkDictateCoView } from './view';
@@ -203,15 +203,42 @@ export default class LinkDictateCoPlugin extends Plugin {
 	// the transition memory so fresh view instances can never re-trigger the reveal.
 	async noteHandyState(state: HandyState): Promise<void> {
 		if (!this.panelDecider.update(state, this.settings.openOnRecording)) return;
-		await this.showPanelSilently();
+		try {
+			await this.showPanelSilently();
+		} catch (err) {
+			console.error('Link Dictate Co: auto-open failed', err);
+		}
 	}
 
-	// Opens the panel silently: never activates it or calls revealLeaf, so the
-	// user's tab selection and keyboard focus stay exactly where they were.
+	// Surfaces the panel WITHOUT activating it: the get-or-create resolves to the
+	// existing panel leaf (redundant re-fires are harmless re-reveals), reveal runs
+	// (default true) so a collapsed dock expands and the tab is selected, and `active`
+	// is omitted so the active-leaf activation that blurs the editor never runs. The
+	// old focus steal came from setViewState({active:true}), never from revealing,
+	// and a thrown reveal must not kill the poll tick, so noteHandyState wraps this.
 	private async showPanelSilently(): Promise<void> {
 		const { workspace } = this.app;
-		if (workspace.getLeavesOfType(VIEW_TYPE_LINK_DICTATE_CO).length > 0) return;
-		await this.createSilentPanelLeaf();
+		if (typeof workspace.ensureSideLeaf === 'function') {
+			await workspace.ensureSideLeaf(VIEW_TYPE_LINK_DICTATE_CO, 'right', { active: false });
+			return;
+		}
+		// Pre-1.7.2 fallback: getRightLeaf(false) always CREATES, so an existing leaf
+		// must be revealed rather than re-created across blip re-fires (a poll firing
+		// the decider implies a panel leaf exists).
+		const existing = workspace.getLeavesOfType(VIEW_TYPE_LINK_DICTATE_CO);
+		const first = existing[0];
+		if (first) {
+			if (typeof workspace.revealLeaf === 'function') {
+				await workspace.revealLeaf(first);
+			}
+			return;
+		}
+		const leaf = workspace.getRightLeaf(false);
+		if (!leaf) return;
+		await leaf.setViewState({ type: VIEW_TYPE_LINK_DICTATE_CO, active: false });
+		if (typeof workspace.revealLeaf === 'function') {
+			await workspace.revealLeaf(leaf);
+		}
 	}
 
 	// Creates the one panel leaf without activating it. ensureSideLeaf (Obsidian

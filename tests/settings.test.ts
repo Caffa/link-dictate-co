@@ -119,13 +119,20 @@ describe('PanelOpenDecider', () => {
 		expect(decider.update('recording', true)).toBe(false);
 	});
 
-	it('a second view instance polling one shared decider mid-recording cannot re-open', () => {
+	it('re-fires open after a "down" blip mid-recording', () => {
 		const decider = new PanelOpenDecider();
-		// First view instance's poll opens the panel…
 		expect(decider.update('recording', true)).toBe(true);
-		// …and a fresh view instance feeding the SAME plugin-owned decider on the
-		// next 2s tick must not restart the idle→recording transition.
-		expect(decider.update('recording', true)).toBe(false);
+		expect(decider.update('down', true)).toBe(false);
+		// A blip re-fire re-opens by design; the plugin's reveal path makes that an
+		// idempotent re-reveal rather than a focus-stealing activation.
+		expect(decider.update('recording', true)).toBe(true);
+	});
+
+	it('re-fires open after an "unauthorized" blip mid-recording', () => {
+		const decider = new PanelOpenDecider();
+		expect(decider.update('recording', true)).toBe(true);
+		expect(decider.update('unauthorized', true)).toBe(false);
+		expect(decider.update('recording', true)).toBe(true);
 	});
 });
 
