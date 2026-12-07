@@ -3,6 +3,7 @@ import {
 	DEFAULT_SETTINGS,
 	mergeSettings,
 	nextSortMode,
+	PanelOpenDecider,
 	shouldOpenPanel,
 	SORT_MODES,
 	sortModeLabel,
@@ -86,6 +87,45 @@ describe('shouldOpenPanel', () => {
 		expect(shouldOpenPanel(undefined, 'recording', false)).toBe(false);
 		expect(shouldOpenPanel('idle', 'recording', false)).toBe(false);
 		expect(shouldOpenPanel('recording', 'recording', false)).toBe(false);
+	});
+});
+
+describe('PanelOpenDecider', () => {
+	it('opens on the first recording sample a fresh decider sees', () => {
+		const decider = new PanelOpenDecider();
+		expect(decider.update('recording', true)).toBe(true);
+	});
+
+	it('does not re-open on the next sample of the same recording', () => {
+		const decider = new PanelOpenDecider();
+		expect(decider.update('recording', true)).toBe(true);
+		expect(decider.update('recording', true)).toBe(false);
+	});
+
+	it('opens again on the second recording after an idle gap', () => {
+		const decider = new PanelOpenDecider();
+		expect(decider.update('recording', true)).toBe(true);
+		expect(decider.update('idle', true)).toBe(false);
+		expect(decider.update('recording', true)).toBe(true);
+	});
+
+	it('advances prev while disabled; enabling again mid-recording stays closed', () => {
+		const decider = new PanelOpenDecider();
+		// Recording starts while the toggle is off; every sample still advances prev.
+		expect(decider.update('idle', false)).toBe(false);
+		expect(decider.update('recording', false)).toBe(false);
+		// If prev had NOT advanced while disabled, this would look like a fresh
+		// idle→recording transition and return true.
+		expect(decider.update('recording', true)).toBe(false);
+	});
+
+	it('a second view instance polling one shared decider mid-recording cannot re-open', () => {
+		const decider = new PanelOpenDecider();
+		// First view instance's poll opens the panel…
+		expect(decider.update('recording', true)).toBe(true);
+		// …and a fresh view instance feeding the SAME plugin-owned decider on the
+		// next 2s tick must not restart the idle→recording transition.
+		expect(decider.update('recording', true)).toBe(false);
 	});
 });
 

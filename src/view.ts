@@ -5,7 +5,7 @@ import {
 	WorkspaceLeaf,
 } from 'obsidian';
 import type LinkDictateCoPlugin from './plugin';
-import { HandyClient, type HandyState } from './handy-client';
+import { HandyClient } from './handy-client';
 import { requestUrlTransport } from './transport';
 import {
 	currentNoteCounts,
@@ -40,7 +40,7 @@ import {
 	type LinkColorerApi,
 } from './linkcolor-api';
 import { VIEW_TYPE_LINK_DICTATE_CO } from './refresh-guard';
-import { nextSortMode, shouldOpenPanel, sortModeLabel } from './settings-core';
+import { nextSortMode, sortModeLabel } from './settings-core';
 import { renderThemeRow, themeListClass } from './view-themes';
 
 const VAULT_LINK_LIMIT = 25;
@@ -58,7 +58,6 @@ export class LinkDictateCoView extends ItemView {
 	vaultSectionEl: HTMLElement;
 	emptyHintEl: HTMLElement;
 	pollTimer?: number;
-	private lastHandyState?: HandyState;
 	private currentHasLinks = false;
 	private sameFolderHasLinks = false;
 	private vaultHasLinks = false;
@@ -125,19 +124,10 @@ export class LinkDictateCoView extends ItemView {
 	async pollState(): Promise<void> {
 		const state = await this.handyClient().state();
 
-		// Read settings live each poll so the toggle applies instantly. The decision
-		// reads the previous poll's stored state; the new state is stored
-		// synchronously BEFORE awaiting the reveal, so overlapping polls can't
-		// double-fire and a thrown reveal can't leave a stale prev re-firing.
-		const shouldReveal = shouldOpenPanel(
-			this.lastHandyState,
-			state,
-			this.plugin.settings.openOnRecording,
-		);
-		this.lastHandyState = state;
-		if (shouldReveal) {
-			await this.plugin.openPanelOnRecording();
-		}
+		// Settings are read live each poll so the toggle applies instantly. The
+		// plugin owns the transition memory, so a poll from a fresh view
+		// instance mid-recording can't re-trigger the panel open.
+		await this.plugin.noteHandyState(state);
 
 		this.statusEl.removeClasses(['ldc-idle', 'ldc-recording']);
 

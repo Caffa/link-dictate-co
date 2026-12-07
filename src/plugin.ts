@@ -8,6 +8,7 @@ import {
 	DEFAULT_SETTINGS,
 	mergeSettings,
 	type LinkDictateCoSettings,
+	PanelOpenDecider,
 } from './settings-core';
 import { LinkDictateCoSettingTab } from './settings';
 import { LinkDictateCoView } from './view';
@@ -18,7 +19,7 @@ import {
 	shouldRefreshForLeafChange,
 	VIEW_TYPE_LINK_DICTATE_CO,
 } from './refresh-guard';
-import { HandyClient } from './handy-client';
+import { HandyClient, type HandyState } from './handy-client';
 import { requestUrlTransport } from './transport';
 
 declare module 'obsidian' {
@@ -35,6 +36,9 @@ export default class LinkDictateCoPlugin extends Plugin {
 	editorFocus = new EditorFocusTracker();
 	sentLinks = new SentLinksTracker();
 	pendingLinks = new PendingLinksTracker();
+	// Plugin-owned idle→recording transition memory, shared by every view
+	// instance poll.
+	private panelDecider = new PanelOpenDecider();
 	private refreshTimer?: number;
 	private drainingPending = false;
 
@@ -181,22 +185,46 @@ export default class LinkDictateCoPlugin extends Plugin {
 		);
 	}
 
+	// Reuse-only: activate an existing panel leaf instead of creating a new one,
+	// and await the reveal; create one leaf only if none exists.
 	private async activateView(): Promise<void> {
 		const { workspace } = this.app;
-		let leaf = workspace.getRightLeaf(false);
+		let leaf: WorkspaceLeaf | null =
+			workspace.getLeavesOfType(VIEW_TYPE_LINK_DICTATE_CO)[0] ?? null;
 		if (!leaf) {
-			leaf = workspace.getLeaf('tab');
+			leaf = await this.createSilentPanelLeaf();
 		}
+		if (!leaf) return;
 		await leaf.setViewState({ type: VIEW_TYPE_LINK_DICTATE_CO, active: true });
-		workspace.revealLeaf(leaf);
+		await workspace.revealLeaf(leaf);
 	}
 
-	// Called by the view's state poll when Handy transitions into recording.
-	// Revealing the panel makes it the active leaf and would steal editor focus
-	// exactly when dictation starts; refocus hands it back so Handy's text keeps
-	// landing in the note (same pattern as drainPendingLinks / handleInsert).
-	async openPanelOnRecording(): Promise<void> {
-		await this.activateView();
-		this.editorFocus.refocus();
+	// Called by the view's state poll for every Handy state sample. The plugin owns
+	// the transition memory so fresh view instances can never re-trigger the reveal.
+	async noteHandyState(state: HandyState): Promise<void> {
+		if (!this.panelDecider.update(state, this.settings.openOnRecording)) return;
+		await this.showPanelSilently();
+	}
+
+	// Opens the panel silently: never activates it or calls revealLeaf, so the
+	// user's tab selection and keyboard focus stay exactly where they were.
+	private async showPanelSilently(): Promise<void> {
+		const { workspace } = this.app;
+		if (workspace.getLeavesOfType(VIEW_TYPE_LINK_DICTATE_CO).length > 0) return;
+		await this.createSilentPanelLeaf();
+	}
+
+	// Creates the one panel leaf without activating it. ensureSideLeaf (Obsidian
+	// ≥1.7.2) reuses a side leaf and accepts active:false; getRightLeaf(false)
+	// plus an inactive view state is the fallback for older builds.
+	private async createSilentPanelLeaf(): Promise<WorkspaceLeaf | null> {
+		const { workspace } = this.app;
+		if (typeof workspace.ensureSideLeaf === 'function') {
+			return workspace.ensureSideLeaf(VIEW_TYPE_LINK_DICTATE_CO, 'right', { active: false });
+		}
+		const leaf = workspace.getRightLeaf(false);
+		if (!leaf) return null;
+		await leaf.setViewState({ type: VIEW_TYPE_LINK_DICTATE_CO, active: false });
+		return leaf;
 	}
 }

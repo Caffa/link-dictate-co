@@ -61,6 +61,19 @@ export function shouldOpenPanel(
 	return enabled && prevState !== 'recording' && state === 'recording';
 }
 
+// Advances prev on EVERY sample (enabled or not), so view lifecycle churn —
+// fresh panel instances polling mid-recording — can never restart the
+// idle→recording transition and re-open the panel.
+export class PanelOpenDecider {
+	private prev?: HandyState;
+
+	update(state: HandyState, enabled: boolean): boolean {
+		const should = shouldOpenPanel(this.prev, state, enabled);
+		this.prev = state;
+		return should;
+	}
+}
+
 export function mergeSettings(input: unknown): LinkDictateCoSettings {
 	const out = { ...DEFAULT_SETTINGS };
 	if (typeof input !== 'object' || input === null) {
