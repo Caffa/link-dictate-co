@@ -202,11 +202,26 @@ export default class LinkDictateCoPlugin extends Plugin {
 	// Called by the view's state poll for every Handy state sample. The plugin owns
 	// the transition memory so fresh view instances can never re-trigger the reveal.
 	async noteHandyState(state: HandyState): Promise<void> {
-		if (!this.panelDecider.update(state, this.settings.openOnRecording)) return;
+		const { open, stash } = this.panelDecider.update(state, this.settings.openOnRecording);
+		if (stash) this.stashPanel();
+		if (!open) return;
 		try {
 			await this.showPanelSilently();
 		} catch (err) {
 			console.error('Link Dictate Co: auto-open failed', err);
+		}
+	}
+
+	// Collapse the right dock when recording ends, without activating, revealing,
+	// or refocusing anything: the panel leaf (and its poller) stay alive so the
+	// next recording start can re-surface it. Collapse is best-effort and never
+	// throws out of the poll tick.
+	private stashPanel(): void {
+		const dock = this.app.workspace.rightSplit;
+		try {
+			dock.collapse();
+		} catch (err) {
+			console.warn('Link Dictate Co: stash panel failed', err);
 		}
 	}
 
