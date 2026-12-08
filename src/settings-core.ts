@@ -61,16 +61,29 @@ export function shouldOpenPanel(
 	return enabled && prevState !== 'recording' && state === 'recording';
 }
 
+export function shouldStashPanel(
+	prevState: HandyState | undefined,
+	state: HandyState,
+	enabled: boolean,
+): boolean {
+	return enabled && prevState === 'recording' && state === 'idle';
+}
+
+export function autoOpenLabel(enabled: boolean): 'Auto-open: on' | 'Auto-open: off' {
+	return enabled ? 'Auto-open: on' : 'Auto-open: off';
+}
+
 // Advances prev on EVERY sample (enabled or not), so view lifecycle churn —
 // fresh panel instances polling mid-recording — can never restart the
 // idle→recording transition and re-open the panel.
 export class PanelOpenDecider {
 	private prev?: HandyState;
 
-	update(state: HandyState, enabled: boolean): boolean {
-		const should = shouldOpenPanel(this.prev, state, enabled);
+	update(state: HandyState, enabled: boolean): { open: boolean; stash: boolean } {
+		const open = shouldOpenPanel(this.prev, state, enabled);
+		const stash = shouldStashPanel(this.prev, state, enabled);
 		this.prev = state;
-		return should;
+		return { open, stash };
 	}
 }
 
