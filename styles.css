@@ -79,7 +79,7 @@ Link Dictate Co panel styles.
    accent-tinted hover, theme-variable colors for light/dark. */
 .link-dictate-co-sort-toggle {
 	flex: none;
-	margin-left: auto;
+	margin-left: 0.5rem;
 	font: inherit;
 	font-size: var(--font-ui-smaller);
 	line-height: 1.2;
@@ -120,6 +120,46 @@ Link Dictate Co panel styles.
 .link-dictate-co-sort-toggle.ldc-sort-frequency-combined {
 	color: var(--color-cyan);
 	border-color: var(--color-cyan);
+}
+
+/* Auto-open toggle, right edge of the header cluster alongside sort toggle. */
+.link-dictate-co-auto-open-toggle {
+	flex: none;
+	margin-left: auto;
+	font: inherit;
+	font-size: var(--font-ui-smaller);
+	line-height: 1.2;
+	color: var(--text-muted);
+	background: var(--background-modifier-form-field);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-s);
+	padding: 0.15rem 0.5rem;
+	cursor: pointer;
+	box-shadow: none;
+	display: inline-flex;
+	align-items: center;
+	transition:
+		background-color 0.15s ease,
+		border-color 0.15s ease;
+}
+
+.link-dictate-co-auto-open-toggle:hover {
+	background: color-mix(
+		in srgb,
+		var(--interactive-accent) 14%,
+		var(--background-modifier-form-field)
+	);
+	border-color: var(--background-modifier-border);
+}
+
+.link-dictate-co-auto-open-toggle:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 2px;
+}
+
+.link-dictate-co-auto-open-toggle.ldc-auto-open-on {
+	color: var(--interactive-accent);
+	border-color: var(--interactive-accent);
 }
 
 .link-dictate-co-list {

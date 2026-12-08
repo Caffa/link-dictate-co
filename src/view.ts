@@ -40,7 +40,7 @@ import {
 	type LinkColorerApi,
 } from './linkcolor-api';
 import { VIEW_TYPE_LINK_DICTATE_CO } from './refresh-guard';
-import { nextSortMode, sortModeLabel } from './settings-core';
+import { autoOpenLabel, nextSortMode, sortModeLabel } from './settings-core';
 import { renderThemeRow, themeListClass } from './view-themes';
 
 const VAULT_LINK_LIMIT = 25;
@@ -53,6 +53,7 @@ export class LinkDictateCoView extends ItemView {
 	sentLinksEl: HTMLElement;
 	pendingLinksEl: HTMLElement;
 	sortToggleEl: HTMLButtonElement;
+	autoOpenToggleEl: HTMLButtonElement;
 	currentSectionEl: HTMLElement;
 	sameFolderSectionEl: HTMLElement;
 	vaultSectionEl: HTMLElement;
@@ -70,11 +71,16 @@ export class LinkDictateCoView extends ItemView {
 		this.statusEl = headerEl.createDiv({ cls: 'link-dictate-co-status ldc-idle' });
 		this.sentLinksEl = headerEl.createDiv({ cls: 'link-dictate-co-sent-links' });
 		this.pendingLinksEl = headerEl.createDiv({ cls: 'link-dictate-co-pending-links' });
+		this.autoOpenToggleEl = headerEl.createEl('button', { cls: 'link-dictate-co-auto-open-toggle' });
+		this.autoOpenToggleEl.addEventListener('click', () => {
+			void this.handleToggleAutoOpen();
+		});
 		this.sortToggleEl = headerEl.createEl('button', { cls: 'link-dictate-co-sort-toggle' });
 		this.sortToggleEl.addEventListener('click', () => {
 			void this.handleToggleSortMode();
 		});
 		this.renderSortButton();
+		this.renderAutoOpenButton();
 		this.currentSectionEl = this.rootEl.createDiv({ cls: 'link-dictate-co-section' });
 		this.sameFolderSectionEl = this.rootEl.createDiv({ cls: 'link-dictate-co-section' });
 		this.vaultSectionEl = this.rootEl.createDiv({ cls: 'link-dictate-co-section' });
@@ -196,6 +202,25 @@ export class LinkDictateCoView extends ItemView {
 		await this.plugin.saveData(this.plugin.settings);
 		this.renderSortButton();
 		this.refresh();
+	}
+
+	private renderAutoOpenButton(): void {
+		const enabled = this.plugin.settings.openOnRecording;
+		this.autoOpenToggleEl.setText(autoOpenLabel(enabled));
+		const tooltip = enabled ? 'Click to turn auto-open off' : 'Click to turn auto-open on';
+		this.autoOpenToggleEl.setAttr('title', tooltip);
+		this.autoOpenToggleEl.setAttr('aria-label', tooltip);
+		if (enabled) {
+			this.autoOpenToggleEl.addClass('ldc-auto-open-on');
+		} else {
+			this.autoOpenToggleEl.removeClasses(['ldc-auto-open-on']);
+		}
+	}
+
+	private async handleToggleAutoOpen(): Promise<void> {
+		this.plugin.settings.openOnRecording = !this.plugin.settings.openOnRecording;
+		await this.plugin.saveData(this.plugin.settings);
+		this.renderAutoOpenButton();
 	}
 
 	refresh(currentOnly = false): void {
