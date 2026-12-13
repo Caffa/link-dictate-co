@@ -21,7 +21,6 @@ import {
 } from './refresh-guard';
 import { HandyClient, type HandyState } from './handy-client';
 import { requestUrlTransport } from './transport';
-import { pickApi } from './linkcolor-api';
 
 declare module 'obsidian' {
 	interface Workspace {
@@ -42,7 +41,6 @@ export default class LinkDictateCoPlugin extends Plugin {
 	private panelDecider = new PanelOpenDecider();
 	private refreshTimer?: number;
 	private drainingPending = false;
-	private linkColorerUnsubscribe?: () => void;
 
 	async onload(): Promise<void> {
 		await this.loadSettings();
@@ -91,35 +89,12 @@ export default class LinkDictateCoPlugin extends Plugin {
 		this.registerEvent(
 			this.app.workspace.on('css-change', () => this.refreshView()),
 		);
-		this.subscribeLinkColorerRecolor();
 	}
 
 	onunload(): void {
-		this.linkColorerUnsubscribe?.();
-		this.linkColorerUnsubscribe = undefined;
 		if (this.refreshTimer) {
 			window.clearTimeout(this.refreshTimer);
 			this.refreshTimer = undefined;
-		}
-	}
-
-	// Feature-detected subscription to the provider's onRecolor (API v1). The
-	// provider now emits only after its caches are repopulated, so a refresh in
-	// this callback reads consistent colors. The colorCache lives in the view as
-	// a per-render Map, so refreshView(true) rebuilds it from scratch — no
-	// separate clearing needed. The `link-colorer:recolor` workspace event
-	// subscription above stays as the load-order-robust fallback path.
-	private subscribeLinkColorerRecolor(): void {
-		if (this.linkColorerUnsubscribe) return;
-		const pluginsRecord = (this.app as unknown as { plugins?: { plugins?: Record<string, unknown> } }).plugins
-			?.plugins;
-		const win = window as unknown as { linkColorerApi?: unknown };
-		const api = pickApi(pluginsRecord, win);
-		if (!api || typeof api.onRecolor !== 'function') return;
-		try {
-			this.linkColorerUnsubscribe = api.onRecolor(() => this.refreshView(true));
-		} catch {
-			// best-effort: the workspace event subscription remains the fallback
 		}
 	}
 
