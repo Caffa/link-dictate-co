@@ -33,8 +33,7 @@ import {
 } from './display';
 import {
 	pickApi,
-	prepareLinkText,
-	safeGetColor,
+	safeGetDisplayColor,
 	throttledDebugInvalidApi,
 	throttledDebugMissingApi,
 	type LinkColorerApi,
@@ -231,6 +230,9 @@ export class LinkDictateCoView extends ItemView {
 		const activeFile = this.app.workspace.getActiveFile();
 
 		const currentPath = activeFile?.path ?? '';
+		// null (not '') when unknown: the provider treats null as "skip the page
+		// registry" and undefined as "resolve the active file itself".
+		const sourcePath = currentPath || null;
 		const { settings } = this.plugin;
 		const api = this.resolveLinkColorerApi();
 		const colorCache = new Map<string, string>();
@@ -267,6 +269,7 @@ export class LinkDictateCoView extends ItemView {
 				colorCache,
 				filters,
 				usedAliases,
+				sourcePath,
 			);
 			this.sameFolderHasLinks = false;
 		} else {
@@ -284,6 +287,7 @@ export class LinkDictateCoView extends ItemView {
 				colorCache,
 				filters,
 				usedAliases,
+				sourcePath,
 			);
 
 			this.sameFolderHasLinks = this.renderSection(
@@ -295,6 +299,7 @@ export class LinkDictateCoView extends ItemView {
 				colorCache,
 				filters,
 				usedAliases,
+				sourcePath,
 			);
 		}
 
@@ -313,6 +318,7 @@ export class LinkDictateCoView extends ItemView {
 				colorCache,
 				filters,
 				usedAliases,
+				sourcePath,
 			);
 		}
 
@@ -381,6 +387,7 @@ export class LinkDictateCoView extends ItemView {
 		colorCache: Map<string, string>,
 		filters: string[],
 		usedAliases: Set<string>,
+		sourcePath: string | null,
 	): boolean {
 		section.empty();
 		if (!enabled) {
@@ -414,7 +421,10 @@ export class LinkDictateCoView extends ItemView {
 			const base = basenameOfTarget(target);
 			const displayBase = filters.length > 0 ? trimFilterFromBasename(base, filters) : base;
 			const folder = collisions.has(base) ? parentDirOf(target) : null;
-			const color = this.getCachedColor(target, api, colorCache);
+			// Rows whose basename collides with another folder's row are probed by
+			// full path so the provider resolves the exact target; the rest match
+			// what the editor paints (the basename the link was written with).
+			const color = this.getCachedColor(target, api, colorCache, sourcePath, collisions.has(base));
 
 			renderThemeRow(
 				list,
@@ -483,11 +493,13 @@ export class LinkDictateCoView extends ItemView {
 		target: string,
 		api: LinkColorerApi | null,
 		colorCache: Map<string, string>,
+		sourcePath: string | null,
+		preferFullPath: boolean,
 	): string | null {
 		if (!api) return null;
 		const cached = colorCache.get(target);
 		if (cached !== undefined) return cached;
-		const color = safeGetColor(api, prepareLinkText(target));
+		const color = safeGetDisplayColor(api, target, sourcePath, preferFullPath);
 		if (color) {
 			colorCache.set(target, color);
 		}

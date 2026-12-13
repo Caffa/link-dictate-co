@@ -4,7 +4,9 @@ import {
 	pickApi,
 	prepareLinkText,
 	safeGetColor,
+	safeGetDisplayColor,
 	styleForColor,
+	type LinkColorDisplayOptions,
 	type LinkColorerApi,
 } from '../src/linkcolor-api';
 
@@ -90,6 +92,23 @@ describe('asLinkColorerApi', () => {
 		delete (api as unknown as Record<string, unknown>).onRecolor;
 		expect(asLinkColorerApi(api)).toBe(api);
 	});
+
+	it('accepts an api with a valid getDisplayColorForLink', () => {
+		const api = makeApi({ getDisplayColorForLink: () => '#ffffff' });
+		expect(asLinkColorerApi(api)).toBe(api);
+	});
+
+	it('accepts an api without the optional getDisplayColorForLink', () => {
+		const api = makeApi();
+		delete (api as unknown as Record<string, unknown>).getDisplayColorForLink;
+		expect(asLinkColorerApi(api)).toBe(api);
+	});
+
+	it('returns null when getDisplayColorForLink is present but not a function', () => {
+		expect(
+			asLinkColorerApi(makeApi({ getDisplayColorForLink: 'nope' as unknown as () => string | null })),
+		).toBeNull();
+	});
 });
 
 describe('pickApi', () => {
@@ -170,6 +189,92 @@ describe('safeGetColor', () => {
 		expect(safeGetColor(api, 'Target')).toBeNull();
 	});
 
+});
+
+type DisplayCall = { text: string; options: LinkColorDisplayOptions };
+
+function recordingDisplayApi(
+	answer: (text: string, options: LinkColorDisplayOptions) => string | null,
+): { api: LinkColorerApi; calls: DisplayCall[] } {
+	const calls: DisplayCall[] = [];
+	const api = makeApi({
+		getDisplayColorForLink: (text: string, options?: LinkColorDisplayOptions) => {
+			const normalized: DisplayCall = { text, options: options ?? {} };
+			calls.push(normalized);
+			return answer(text, normalized.options);
+		},
+	});
+	return { api, calls };
+}
+
+describe('safeGetDisplayColor', () => {
+	it('returns the active-page color from the cachedOnly probe', () => {
+		const { api, calls } = recordingDisplayApi(() => '#ff8800');
+		expect(safeGetDisplayColor(api, 'Folder/Note.md', 'Journal/Page.md')).toBe('#ff8800');
+		expect(calls).toEqual([
+			{ text: 'Note', options: { sourcePath: 'Journal/Page.md', cachedOnly: true } },
+		]);
+	});
+
+	it('probes basename then full path and predicts on the primary on a total miss', () => {
+		const { api, calls } = recordingDisplayApi((_text, options) =>
+			options.cachedOnly ? null : '#112233',
+		);
+		expect(safeGetDisplayColor(api, 'Folder/Note.md', 'Page.md')).toBe('#112233');
+		expect(calls).toEqual([
+			{ text: 'Note', options: { sourcePath: 'Page.md', cachedOnly: true } },
+			{ text: 'Folder/Note', options: { sourcePath: 'Page.md', cachedOnly: true } },
+			{ text: 'Note', options: { sourcePath: 'Page.md', cachedOnly: false } },
+		]);
+	});
+
+	it('probes the full path first when preferFullPath is set', () => {
+		const { api, calls } = recordingDisplayApi((text) => (text === 'Folder/Note' ? '#abcdef' : null));
+		expect(safeGetDisplayColor(api, 'Folder/Note.md', 'Page.md', true)).toBe('#abcdef');
+		expect(calls).toEqual([
+			{ text: 'Folder/Note', options: { sourcePath: 'Page.md', cachedOnly: true } },
+		]);
+	});
+
+	it('dedupes probes when the full text equals the basename', () => {
+		const { api, calls } = recordingDisplayApi((_text, options) =>
+			options.cachedOnly ? null : '#223344',
+		);
+		expect(safeGetDisplayColor(api, 'Note.md', 'Page.md')).toBe('#223344');
+		expect(calls).toEqual([
+			{ text: 'Note', options: { sourcePath: 'Page.md', cachedOnly: true } },
+			{ text: 'Note', options: { sourcePath: 'Page.md', cachedOnly: false } },
+		]);
+	});
+
+	it('falls back to safeGetColor on apis without getDisplayColorForLink', () => {
+		const api = makeApi({ getColorForLink: () => '#a1b2c3' });
+		expect(safeGetDisplayColor(api, 'Folder/Note.md', 'Page.md')).toBe('#a1b2c3');
+	});
+
+	it('returns null when getDisplayColorForLink throws', () => {
+		const api = makeApi({
+			getDisplayColorForLink: () => {
+				throw new Error('boom');
+			},
+		});
+		expect(safeGetDisplayColor(api, 'Folder/Note.md', 'Page.md')).toBeNull();
+	});
+
+	it('returns null when the probe returns a non-hex color', () => {
+		const api = makeApi({ getDisplayColorForLink: () => 'red' });
+		expect(safeGetDisplayColor(api, 'Folder/Note.md', 'Page.md')).toBeNull();
+	});
+
+	it('passes a null sourcePath through to the provider', () => {
+		const { api, calls } = recordingDisplayApi(() => '#445566');
+		expect(safeGetDisplayColor(api, 'Note', null)).toBe('#445566');
+		expect(calls[0]?.options.sourcePath).toBeNull();
+	});
+
+	it('returns null for a null api', () => {
+		expect(safeGetDisplayColor(null, 'Note', 'Page.md')).toBeNull();
+	});
 });
 
 describe('styleForColor', () => {
