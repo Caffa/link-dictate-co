@@ -39,11 +39,18 @@ import {
 	type LinkColorerApi,
 } from './linkcolor-api';
 import { VIEW_TYPE_LINK_DICTATE_CO } from './refresh-guard';
+import {
+	collectRefreshReadPaths,
+	collectSameFolderSourcePaths,
+	isDataReady,
+} from './data-ready';
 import { autoOpenLabel, nextSortMode, sortModeLabel } from './settings-core';
 import { renderThemeRow, themeListClass } from './view-themes';
 
 const VAULT_LINK_LIMIT = 25;
 const POLL_INTERVAL_MS = 2000;
+const DATA_RETRY_INTERVAL_MS = 500;
+const DATA_READY_MAX_WAIT_MS = 10000;
 
 export class LinkDictateCoView extends ItemView {
 	plugin: LinkDictateCoPlugin;
@@ -61,6 +68,8 @@ export class LinkDictateCoView extends ItemView {
 	private currentHasLinks = false;
 	private sameFolderHasLinks = false;
 	private vaultHasLinks = false;
+	private dataRetryTimer?: number;
+	private dataReadyDeadline?: number;
 
 	constructor(leaf: WorkspaceLeaf, plugin: LinkDictateCoPlugin) {
 		super(leaf);
@@ -115,6 +124,10 @@ export class LinkDictateCoView extends ItemView {
 		if (this.pollTimer) {
 			window.clearInterval(this.pollTimer);
 			this.pollTimer = undefined;
+		}
+		if (this.dataRetryTimer !== undefined) {
+			window.clearTimeout(this.dataRetryTimer);
+			this.dataRetryTimer = undefined;
 		}
 	}
 
@@ -223,6 +236,11 @@ export class LinkDictateCoView extends ItemView {
 	}
 
 	refresh(currentOnly = false): void {
+		if (this.dataRetryTimer !== undefined) {
+			window.clearTimeout(this.dataRetryTimer);
+			this.dataRetryTimer = undefined;
+		}
+
 		const resolved = this.app.metadataCache.resolvedLinks as Record<
 			string,
 			Record<string, number>
@@ -237,7 +255,8 @@ export class LinkDictateCoView extends ItemView {
 		const api = this.resolveLinkColorerApi();
 		const colorCache = new Map<string, string>();
 		const filters = parseLinkFilters(settings.linkFilters);
-		const usedAliases = this.gatherUsedAliases(currentPath, resolved);
+		const sameFolderPaths = collectSameFolderSourcePaths(resolved, currentPath);
+		const usedAliases = this.gatherUsedAliases([currentPath, ...sameFolderPaths].filter(Boolean));
 		const positions =
 			settings.sortMode === 'position' && currentPath
 				? this.currentNoteLastPositions(currentPath)
@@ -251,15 +270,67 @@ export class LinkDictateCoView extends ItemView {
 			targetMatchesFilters(link.target, filters),
 		);
 
-		if (settings.showCurrentNote && settings.showSameFolder) {
+		const isMerged = settings.showCurrentNote && settings.showSameFolder;
+		const currentCounts = isMerged
+			? new Map(
+					[...currentNoteCounts(resolved, currentPath)].filter(([target]) =>
+						targetMatchesFilters(target, filters),
+					),
+				)
+			: new Map<string, number>();
+		const merged = isMerged
+			? mergeCurrentAndFolderRows(currentCounts, sameFolderFiltered, settings.sortMode, positions)
+			: [];
+
+		const currentRows = (positions
+			? rankByPosition(currentNoteLinks(resolved, currentPath), positions)
+			: currentNoteLinks(resolved, currentPath)
+		)
+			.filter((target) => targetMatchesFilters(target, filters))
+			.map((target) => ({ target, count: 0, fromCurrent: true as const }));
+
+		const frequent =
+			!currentOnly && settings.showVaultWide
+				? frequentLinks(resolved, VAULT_LINK_LIMIT)
+				: [];
+		const vaultRows =
+			!currentOnly
+				? (settings.showVaultWide
+					? frequent
+							.filter((link) => targetMatchesFilters(link.target, filters))
+							.map((link) => ({ ...link, fromCurrent: false as const }))
+					: [])
+				: [];
+
+		const rowTargets: string[] = [];
+		if (isMerged) {
+			rowTargets.push(...merged.map((r) => r.target));
+		} else {
+			if (settings.showCurrentNote) {
+				rowTargets.push(...currentRows.map((r) => r.target));
+			}
+			if (settings.showSameFolder) {
+				rowTargets.push(...sameFolderFiltered.map((link) => link.target));
+			}
+		}
+		if (!currentOnly && settings.showVaultWide) {
+			rowTargets.push(...vaultRows.map((r) => r.target));
+		}
+
+		const readPaths = collectRefreshReadPaths({
+			currentPath,
+			aliasMode: settings.aliasMode,
+			sameFolderPaths,
+			rowTargets,
+		});
+		const gateResult = this.dataReadyWithRetry(readPaths, currentOnly);
+		if (gateResult === 'defer') {
+			return;
+		}
+
+		if (isMerged) {
 			this.sameFolderSectionEl.empty();
 			this.sameFolderSectionEl.style.display = 'none';
-			const currentCounts = new Map(
-				[...currentNoteCounts(resolved, currentPath)].filter(([target]) =>
-					targetMatchesFilters(target, filters),
-				),
-			);
-			const merged = mergeCurrentAndFolderRows(currentCounts, sameFolderFiltered, settings.sortMode, positions);
 			this.currentHasLinks = this.renderSection(
 				this.currentSectionEl,
 				true,
@@ -277,12 +348,7 @@ export class LinkDictateCoView extends ItemView {
 				this.currentSectionEl,
 				settings.showCurrentNote,
 				'Current note',
-				(positions
-					? rankByPosition(currentNoteLinks(resolved, currentPath), positions)
-					: currentNoteLinks(resolved, currentPath)
-				)
-					.filter((target) => targetMatchesFilters(target, filters))
-					.map((target) => ({ target, count: 0, fromCurrent: true })),
+				currentRows,
 				api,
 				colorCache,
 				filters,
@@ -304,16 +370,11 @@ export class LinkDictateCoView extends ItemView {
 		}
 
 		if (!currentOnly) {
-			const frequent = settings.showVaultWide
-				? frequentLinks(resolved, VAULT_LINK_LIMIT)
-				: [];
 			this.vaultHasLinks = this.renderSection(
 				this.vaultSectionEl,
 				settings.showVaultWide,
 				'Vault-wide frequent links',
-				frequent
-					.filter((link) => targetMatchesFilters(link.target, filters))
-					.map((link) => ({ ...link, fromCurrent: false })),
+				vaultRows,
 				api,
 				colorCache,
 				filters,
@@ -339,20 +400,7 @@ export class LinkDictateCoView extends ItemView {
 		});
 	}
 
-	private gatherUsedAliases(
-		currentPath: string,
-		resolved: Record<string, Record<string, number>>,
-	): Set<string> {
-		if (!currentPath) {
-			return new Set();
-		}
-		const currentFolder = parentDirOf(currentPath);
-		const paths = [currentPath];
-		for (const path of Object.keys(resolved)) {
-			if (path !== currentPath && parentDirOf(path) === currentFolder) {
-				paths.push(path);
-			}
-		}
+	private gatherUsedAliases(paths: string[]): Set<string> {
 		const originals: string[] = [];
 		for (const path of paths) {
 			const cache = this.app.metadataCache.getCache(path);
@@ -364,6 +412,33 @@ export class LinkDictateCoView extends ItemView {
 			}
 		}
 		return extractUsedAliases(originals);
+	}
+
+	private dataReadyWithRetry(readPaths: string[], currentOnly: boolean): 'ready' | 'defer' | 'expired' {
+		const probe = {
+			cacheOf: (p: string) => this.app.metadataCache.getCache(p),
+			statusOf: (p: string): 'missing' | 'md' | 'other' => {
+				const f = this.app.vault.getAbstractFileByPath(p);
+				if (!f) return 'missing';
+				return (f as { extension?: string }).extension === 'md' ? 'md' : 'other';
+			},
+		};
+		if (isDataReady(readPaths, probe)) {
+			this.dataReadyDeadline = undefined;
+			return 'ready';
+		}
+		if (this.dataReadyDeadline === undefined) {
+			this.dataReadyDeadline = Date.now() + DATA_READY_MAX_WAIT_MS;
+		}
+		if (Date.now() >= this.dataReadyDeadline) {
+			return 'expired';
+		}
+		const currentOnlyCaptured = currentOnly;
+		this.dataRetryTimer = window.setTimeout(() => {
+			this.dataRetryTimer = undefined;
+			void this.refresh(currentOnlyCaptured);
+		}, DATA_RETRY_INTERVAL_MS);
+		return 'defer';
 	}
 
 	private updateEmptyHint(): void {
