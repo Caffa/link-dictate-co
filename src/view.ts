@@ -42,8 +42,10 @@ import { VIEW_TYPE_LINK_DICTATE_CO } from './refresh-guard';
 import {
 	collectRefreshReadPaths,
 	collectSameFolderSourcePaths,
+	createDataGate,
 	isDataReady,
 } from './data-ready';
+import type { DataGateClock } from './data-ready';
 import { autoOpenLabel, nextSortMode, sortModeLabel } from './settings-core';
 import { renderThemeRow, themeListClass } from './view-themes';
 
@@ -68,8 +70,7 @@ export class LinkDictateCoView extends ItemView {
 	private currentHasLinks = false;
 	private sameFolderHasLinks = false;
 	private vaultHasLinks = false;
-	private dataRetryTimer?: number;
-	private dataReadyDeadline?: number;
+	private dataGate!: ReturnType<typeof createDataGate>;
 
 	constructor(leaf: WorkspaceLeaf, plugin: LinkDictateCoPlugin) {
 		super(leaf);
@@ -95,6 +96,17 @@ export class LinkDictateCoView extends ItemView {
 		this.emptyHintEl = this.rootEl.createDiv({
 			cls: 'link-dictate-co-empty link-dictate-co-global-hint',
 			text: 'No links yet',
+		});
+		const clock: DataGateClock = {
+			now: () => Date.now(),
+			schedule: (fn, delayMs) => {
+				const id = window.setTimeout(fn, delayMs);
+				return () => window.clearTimeout(id);
+			},
+		};
+		this.dataGate = createDataGate(clock, {
+			maxWaitMs: DATA_READY_MAX_WAIT_MS,
+			retryDelayMs: DATA_RETRY_INTERVAL_MS,
 		});
 	}
 
@@ -125,10 +137,7 @@ export class LinkDictateCoView extends ItemView {
 			window.clearInterval(this.pollTimer);
 			this.pollTimer = undefined;
 		}
-		if (this.dataRetryTimer !== undefined) {
-			window.clearTimeout(this.dataRetryTimer);
-			this.dataRetryTimer = undefined;
-		}
+		this.dataGate.cancel();
 	}
 
 	private handyClient(): HandyClient {
@@ -236,11 +245,6 @@ export class LinkDictateCoView extends ItemView {
 	}
 
 	refresh(currentOnly = false): void {
-		if (this.dataRetryTimer !== undefined) {
-			window.clearTimeout(this.dataRetryTimer);
-			this.dataRetryTimer = undefined;
-		}
-
 		const resolved = this.app.metadataCache.resolvedLinks as Record<
 			string,
 			Record<string, number>
@@ -323,8 +327,16 @@ export class LinkDictateCoView extends ItemView {
 			sameFolderPaths,
 			rowTargets,
 		});
-		const gateResult = this.dataReadyWithRetry(readPaths, currentOnly);
-		if (gateResult === 'defer') {
+		const probe = {
+			cacheOf: (p: string) => this.app.metadataCache.getCache(p),
+			statusOf: (p: string): 'missing' | 'md' | 'other' => {
+				const f = this.app.vault.getAbstractFileByPath(p);
+				if (!f) return 'missing';
+				return (f as { extension?: string }).extension === 'md' ? 'md' : 'other';
+			},
+		};
+		const decision = this.dataGate.decide(isDataReady(readPaths, probe), readPaths, () => this.refresh(currentOnly));
+		if (decision === 'defer') {
 			return;
 		}
 
@@ -412,33 +424,6 @@ export class LinkDictateCoView extends ItemView {
 			}
 		}
 		return extractUsedAliases(originals);
-	}
-
-	private dataReadyWithRetry(readPaths: string[], currentOnly: boolean): 'ready' | 'defer' | 'expired' {
-		const probe = {
-			cacheOf: (p: string) => this.app.metadataCache.getCache(p),
-			statusOf: (p: string): 'missing' | 'md' | 'other' => {
-				const f = this.app.vault.getAbstractFileByPath(p);
-				if (!f) return 'missing';
-				return (f as { extension?: string }).extension === 'md' ? 'md' : 'other';
-			},
-		};
-		if (isDataReady(readPaths, probe)) {
-			this.dataReadyDeadline = undefined;
-			return 'ready';
-		}
-		if (this.dataReadyDeadline === undefined) {
-			this.dataReadyDeadline = Date.now() + DATA_READY_MAX_WAIT_MS;
-		}
-		if (Date.now() >= this.dataReadyDeadline) {
-			return 'expired';
-		}
-		const currentOnlyCaptured = currentOnly;
-		this.dataRetryTimer = window.setTimeout(() => {
-			this.dataRetryTimer = undefined;
-			void this.refresh(currentOnlyCaptured);
-		}, DATA_RETRY_INTERVAL_MS);
-		return 'defer';
 	}
 
 	private updateEmptyHint(): void {
