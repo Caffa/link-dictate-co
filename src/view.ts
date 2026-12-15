@@ -18,6 +18,7 @@ import {
 	type LinkOccurrence,
 } from './links';
 import { formatInsertToken } from './token';
+import { applyInsertResult } from './insert-result';
 import {
 	basenameOfTarget,
 	extractUsedAliases,
@@ -59,7 +60,6 @@ export class LinkDictateCoView extends ItemView {
 	rootEl: HTMLElement;
 	statusEl: HTMLElement;
 	sentLinksEl: HTMLElement;
-	pendingLinksEl: HTMLElement;
 	sortToggleEl: HTMLButtonElement;
 	autoOpenToggleEl: HTMLButtonElement;
 	currentSectionEl: HTMLElement;
@@ -79,7 +79,6 @@ export class LinkDictateCoView extends ItemView {
 		const headerEl = this.rootEl.createDiv({ cls: 'link-dictate-co-header' });
 		this.statusEl = headerEl.createDiv({ cls: 'link-dictate-co-status ldc-idle' });
 		this.sentLinksEl = headerEl.createDiv({ cls: 'link-dictate-co-sent-links' });
-		this.pendingLinksEl = headerEl.createDiv({ cls: 'link-dictate-co-pending-links' });
 		this.autoOpenToggleEl = headerEl.createEl('button', { cls: 'link-dictate-co-auto-open-toggle' });
 		this.autoOpenToggleEl.addEventListener('click', () => {
 			void this.handleToggleAutoOpen();
@@ -125,7 +124,6 @@ export class LinkDictateCoView extends ItemView {
 	async onOpen(): Promise<void> {
 		this.refresh();
 		this.renderSentLinks();
-		this.renderPendingLinks();
 		this.pollTimer = window.setInterval(() => {
 			void this.pollState();
 		}, POLL_INTERVAL_MS);
@@ -181,9 +179,7 @@ export class LinkDictateCoView extends ItemView {
 				this.statusEl.setText('Idle');
 		}
 
-		await this.plugin.drainPendingLinks();
 		this.renderSentLinks();
-		this.renderPendingLinks();
 	}
 
 	private renderSentLinks(): void {
@@ -192,17 +188,6 @@ export class LinkDictateCoView extends ItemView {
 		for (const link of links) {
 			this.sentLinksEl.createSpan({
 				cls: 'sent-link-dot',
-				title: link.token,
-			});
-		}
-	}
-
-	private renderPendingLinks(): void {
-		this.pendingLinksEl.empty();
-		const links = this.plugin.pendingLinks.list();
-		for (const link of links) {
-			this.pendingLinksEl.createSpan({
-				cls: 'pending-link-dot',
 				title: link.token,
 			});
 		}
@@ -580,24 +565,19 @@ export class LinkDictateCoView extends ItemView {
 		this.plugin.editorFocus.refocus();
 		const result = await this.handyClient().insert(token);
 
-		switch (result) {
-			case 'ok':
-				this.plugin.sentLinks.add(token);
+		applyInsertResult(result, token, {
+			sent: (t) => {
+				this.plugin.sentLinks.add(t);
 				this.renderSentLinks();
-				break;
-			case 'not_recording':
-				this.plugin.pendingLinks.add(token);
-				this.renderPendingLinks();
-				new Notice('Link queued — inserts when Handy starts recording');
-				break;
-			case 'unauthorized':
-			case 'buffer_full':
-			case 'error':
-				this.plugin.showHandyNotice(result);
-				break;
-			default:
-				this.plugin.showHandyNotice('error');
-				break;
-		}
+			},
+			insertLocal: (t) => this.plugin.editorFocus.insertAtCursor(t),
+			notice: (kind) => {
+				if (kind === 'no_editor') {
+					new Notice('Open a note to insert links');
+					return;
+				}
+				this.plugin.showHandyNotice(kind);
+			},
+		});
 	}
 }

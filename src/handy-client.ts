@@ -14,6 +14,8 @@ export type Transport = (req: TransportRequest) => Promise<TransportResponse>;
 
 export type HandyState = 'recording' | 'idle' | 'unauthorized' | 'down';
 
+export type InsertResult = 'ok' | 'not_recording' | 'unauthorized' | 'buffer_full' | 'error';
+
 export class HandyClient {
 	port: number;
 	secret: string;
@@ -85,7 +87,7 @@ export class HandyClient {
 		}
 	}
 
-	async insert(text: string): Promise<'ok' | 'not_recording' | 'unauthorized' | 'buffer_full' | 'error'> {
+	async insert(text: string): Promise<InsertResult> {
 		try {
 			const response = await this.transport({
 				method: 'POST',

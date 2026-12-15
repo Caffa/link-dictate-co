@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'bun:test';
 import { EditorFocusTracker } from '../src/editor-focus';
 
-function makeMarkdownLeaf(focus = () => {}) {
+function makeMarkdownLeaf(focus = () => {}, replaceSelection?: (text: string) => void) {
+	const editor: { focus: () => void; replaceSelection?: (text: string) => void } = { focus };
+	if (replaceSelection) editor.replaceSelection = replaceSelection;
 	return {
 		view: {
 			getViewType: () => 'markdown',
-			editor: { focus },
+			editor,
 		},
 	};
 }
@@ -77,5 +79,49 @@ describe('EditorFocusTracker', () => {
 			}),
 		);
 		expect(tracker.refocus()).toBe(false);
+	});
+
+	it('insertAtCursor focuses then calls replaceSelection with the text', () => {
+		const tracker = new EditorFocusTracker();
+		let focused = false;
+		const received: string[] = [];
+		tracker.tryTrack(
+			makeMarkdownLeaf(
+				() => {
+					focused = true;
+				},
+				(text) => {
+					received.push(text);
+				},
+			),
+		);
+		expect(tracker.insertAtCursor('[[Foo]]')).toBe(true);
+		expect(focused).toBe(true);
+		expect(received).toEqual(['[[Foo]]']);
+	});
+
+	it('insertAtCursor returns false when nothing tracked', () => {
+		const tracker = new EditorFocusTracker();
+		expect(tracker.insertAtCursor('[[Foo]]')).toBe(false);
+	});
+
+	it('insertAtCursor returns false when the editor has only focus (no replaceSelection)', () => {
+		const tracker = new EditorFocusTracker();
+		tracker.tryTrack(makeMarkdownLeaf(() => {}));
+		expect(tracker.insertAtCursor('[[Foo]]')).toBe(false);
+	});
+
+	it('insertAtCursor returns false without throwing when replaceSelection throws', () => {
+		const tracker = new EditorFocusTracker();
+		tracker.tryTrack(
+			makeMarkdownLeaf(
+				() => {},
+				() => {
+					throw new Error('stale editor');
+				},
+			),
+		);
+		expect(() => tracker.insertAtCursor('[[Foo]]')).not.toThrow();
+		expect(tracker.insertAtCursor('[[Foo]]')).toBe(false);
 	});
 });
