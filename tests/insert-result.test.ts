@@ -56,42 +56,70 @@ describe('applyInsertResult', () => {
 	});
 
 	it('unauthorized routes to the matching notice kind', () => {
+		const sent: string[] = [];
+		const inserted: string[] = [];
 		const notices: InsertNoticeKind[] = [];
 		applyInsertResult('unauthorized', '[[X]]', {
-			sent: () => {},
-			insertLocal: () => true,
+			sent: (t) => sent.push(t),
+			insertLocal: (t) => {
+				inserted.push(t);
+				return true;
+			},
 			notice: (k) => notices.push(k),
 		});
+		expect(sent).toEqual([]);
+		expect(inserted).toEqual([]);
 		expect(notices).toEqual(['unauthorized']);
 	});
 
 	it('buffer_full routes to the matching notice kind', () => {
+		const sent: string[] = [];
+		const inserted: string[] = [];
 		const notices: InsertNoticeKind[] = [];
 		applyInsertResult('buffer_full', '[[X]]', {
-			sent: () => {},
-			insertLocal: () => true,
+			sent: (t) => sent.push(t),
+			insertLocal: (t) => {
+				inserted.push(t);
+				return true;
+			},
 			notice: (k) => notices.push(k),
 		});
+		expect(sent).toEqual([]);
+		expect(inserted).toEqual([]);
 		expect(notices).toEqual(['buffer_full']);
 	});
 
 	it('error routes to the matching notice kind', () => {
+		const sent: string[] = [];
+		const inserted: string[] = [];
 		const notices: InsertNoticeKind[] = [];
 		applyInsertResult('error', '[[X]]', {
-			sent: () => {},
-			insertLocal: () => true,
+			sent: (t) => sent.push(t),
+			insertLocal: (t) => {
+				inserted.push(t);
+				return true;
+			},
 			notice: (k) => notices.push(k),
 		});
+		expect(sent).toEqual([]);
+		expect(inserted).toEqual([]);
 		expect(notices).toEqual(['error']);
 	});
 
 	it('an unknown result falls back to an error notice', () => {
+		const sent: string[] = [];
+		const inserted: string[] = [];
 		const notices: InsertNoticeKind[] = [];
 		applyInsertResult('bogus' as unknown as InsertResult, '[[X]]', {
-			sent: () => {},
-			insertLocal: () => true,
+			sent: (t) => sent.push(t),
+			insertLocal: (t) => {
+				inserted.push(t);
+				return true;
+			},
 			notice: (k) => notices.push(k),
 		});
+		expect(sent).toEqual([]);
+		expect(inserted).toEqual([]);
 		expect(notices).toEqual(['error']);
 	});
 

@@ -121,7 +121,10 @@ describe('EditorFocusTracker', () => {
 				},
 			),
 		);
-		expect(() => tracker.insertAtCursor('[[Foo]]')).not.toThrow();
-		expect(tracker.insertAtCursor('[[Foo]]')).toBe(false);
+		let ok: boolean | undefined;
+		expect(() => {
+			ok = tracker.insertAtCursor('[[Foo]]');
+		}).not.toThrow();
+		expect(ok).toBe(false);
 	});
 });
