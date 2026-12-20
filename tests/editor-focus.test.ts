@@ -93,7 +93,7 @@ describe('EditorFocusTracker', () => {
 		expect(tracker.refocus()).toBe(false);
 	});
 
-	it('insertAtCursor focuses then calls replaceSelection with the text', () => {
+	it('insertAtCursor calls replaceSelection without focusing', () => {
 		const tracker = new EditorFocusTracker();
 		let focused = false;
 		const received: string[] = [];
@@ -108,7 +108,7 @@ describe('EditorFocusTracker', () => {
 			),
 		);
 		expect(tracker.insertAtCursor('[[Foo]]')).toBe(true);
-		expect(focused).toBe(true);
+		expect(focused).toBe(false);
 		expect(received).toEqual(['[[Foo]]']);
 	});
 

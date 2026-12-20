@@ -19,6 +19,7 @@ import {
 } from './links';
 import { formatInsertToken } from './token';
 import { applyInsertResult } from './insert-result';
+import { insertPlanForState } from './insert-flow';
 import {
 	basenameOfTarget,
 	extractUsedAliases,
@@ -54,6 +55,10 @@ const VAULT_LINK_LIMIT = 25;
 const POLL_INTERVAL_MS = 2000;
 const DATA_RETRY_INTERVAL_MS = 500;
 const DATA_READY_MAX_WAIT_MS = 10000;
+// Handy is sent the insert only after Obsidian's deferred window-focus
+// re-activation (~100ms after a cross-window click) has fired, so the
+// refocus that precedes the POST is the final focus change.
+const INSERT_REFOCUS_SETTLE_MS = 300;
 
 export class LinkDictateCoView extends ItemView {
 	plugin: LinkDictateCoPlugin;
@@ -564,25 +569,44 @@ export class LinkDictateCoView extends ItemView {
 			this.plugin.settings.insertStyle,
 			forceAlias,
 		);
-		// Refocus before inserting so Handy's injected keystrokes land in the editor,
-		// not this panel. The boolean is safe to ignore: proceed with the insert even
-		// if no editor was ever tracked.
-		this.plugin.editorFocus.refocus();
-		const result = await this.handyClient().insert(token);
-
-		applyInsertResult(result, token, {
-			sent: (t) => {
-				this.plugin.sentLinks.add(t);
-				this.renderSentLinks();
-			},
-			insertLocal: (t) => this.plugin.editorFocus.insertAtCursor(t),
-			notice: (kind) => {
-				if (kind === 'no_editor') {
-					new Notice('Open a note to insert links');
-					return;
-				}
-				this.plugin.showHandyNotice(kind);
-			},
-		});
+		const plan = insertPlanForState(await this.handyClient().state());
+		if (plan === 'notice_unauthorized') {
+			this.plugin.showHandyNotice('unauthorized');
+			return;
+		}
+		if (plan === 'send_recording') {
+			await new Promise((resolve) => window.setTimeout(resolve, INSERT_REFOCUS_SETTLE_MS));
+			// Refocus before inserting so Handy's injected keystrokes land in the editor,
+			// not this panel. The boolean is safe to ignore: proceed with the insert even
+			// if no editor was ever tracked.
+			this.plugin.editorFocus.refocus();
+			const result = await this.handyClient().insert(token);
+			applyInsertResult(result, token, {
+				sent: (t) => {
+					this.plugin.sentLinks.add(t);
+					this.renderSentLinks();
+				},
+				insertLocal: (t) => this.plugin.editorFocus.insertAtCursor(t),
+				notice: (kind) => {
+					if (kind === 'no_editor') {
+						new Notice('Open a note to insert links');
+						return;
+					}
+					this.plugin.showHandyNotice(kind);
+				},
+			});
+			return;
+		}
+		// Idle or down: paste at the cursor without focusing. replaceSelection
+		// writes without raising the tracked editor's window, so focus stays here
+		// and more links can be clicked; the paste already landed in the note.
+		const pasted = this.plugin.editorFocus.insertAtCursor(token);
+		if (!pasted) {
+			new Notice('Open a note to insert links');
+			return;
+		}
+		if (plan === 'local_insert_down') {
+			new Notice('Handy unreachable — pasted into note');
+		}
 	}
 }

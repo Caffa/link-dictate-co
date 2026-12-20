@@ -99,17 +99,16 @@ export class EditorFocusTracker {
 		}
 	}
 
-	// Local insert path used when Handy is not recording: put the focused editor
-	// back in charge and paste the token at the cursor. Returns false (so the
-	// caller can show a notice) if there is no tracked editor, if it lacks
-	// replaceSelection, or if either call throws.
+	// Local insert path used when Handy is not recording: paste the token at
+	// the cursor of the tracked editor WITHOUT focusing it. replaceSelection
+	// writes the buffer without raising the editor's window, so focus stays
+	// where the user is — no cross-window focus ping-pong. Returns false (so
+	// the caller can show a notice) if there is no tracked editor, if it lacks
+	// replaceSelection, or if the call throws.
 	insertAtCursor(text: string): boolean {
-		if (!this.lastView?.editor?.focus) return false;
+		if (!this.lastView?.editor?.replaceSelection) return false;
 		try {
-			this.lastView.editor.focus();
-			const editor = this.lastView.editor;
-			if (typeof editor.replaceSelection !== 'function') return false;
-			editor.replaceSelection(text);
+			this.lastView.editor.replaceSelection(text);
 			return true;
 		} catch {
 			return false;
