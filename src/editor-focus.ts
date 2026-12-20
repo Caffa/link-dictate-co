@@ -2,6 +2,13 @@ export interface FocusableLeaf {
 	view?: unknown;
 }
 
+// After a non-editor pane activates (e.g. clicking the dictation pane in a
+// pop-out window), Obsidian's deferred window-focus activation re-activates
+// that window's most-recent editor leaf ~100ms later. An editor activation
+// this soon after a non-editor leaf is that automatic re-activation, not a
+// user switch, so it must not retarget the tracker.
+const NON_EDITOR_SUPPRESS_MS = 500;
+
 export class EditorFocusTracker {
 	// Wider than the focus-only field so insertAtCursor can call
 	// replaceSelection when the tracked editor supports it; tryTrack still
@@ -15,14 +22,29 @@ export class EditorFocusTracker {
 		  }
 		| null = null;
 
-	tryTrack(leaf: unknown): void {
+	// Timestamp of the last non-editor leaf activation; -Infinity until one,
+	// so the first editor activation is never suppressed.
+	private recentNonEditorAt = -Infinity;
+
+	// `now` is injectable for deterministic tests; production callers omit it.
+	tryTrack(leaf: unknown, now: number = Date.now()): void {
 		if (!leaf) return;
 		const view = (leaf as FocusableLeaf).view;
 		if (!view) return;
 		const viewType = (view as { getViewType?: () => string }).getViewType?.();
-		if (viewType !== 'markdown') return;
+		if (viewType !== 'markdown') {
+			this.recentNonEditorAt = now;
+			return;
+		}
 		const editor = (view as { editor?: { focus?: () => void } }).editor;
-		if (typeof editor?.focus !== 'function') return;
+		if (typeof editor?.focus !== 'function') {
+			this.recentNonEditorAt = now;
+			return;
+		}
+		// Inside the suppression window: the deferred window-restore
+		// re-activation. Skip without retargeting and without consuming the
+		// suppression state, so a second rapid re-activation is skipped too.
+		if (now - this.recentNonEditorAt < NON_EDITOR_SUPPRESS_MS) return;
 		this.lastView = view as { editor: { focus: () => void; replaceSelection?: (text: string) => void } };
 	}
 

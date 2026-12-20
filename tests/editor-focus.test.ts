@@ -234,4 +234,76 @@ describe('EditorFocusTracker', () => {
 		expect(tracker.currentTrackedFilePath(makeWorkspace([leaf]))).toBe(null);
 		expect(tracker.refocus()).toBe(true); // pruning did NOT happen
 	});
+
+	it('a non-markdown leaf does not change the tracked path and starts the suppression window', () => {
+		const tracker = new EditorFocusTracker();
+		const leaf = makeMarkdownLeaf(() => {}, undefined, 'a.md');
+		tracker.tryTrack(leaf, 1000);
+		tracker.tryTrack(makeEmptyLeaf(), 1100);
+		expect(tracker.currentTrackedFilePath(makeWorkspace([leaf]))).toBe('a.md');
+		// Within the window, a markdown activation is the deferred restore.
+		const deferred = makeMarkdownLeaf(() => {}, undefined, 'b.md');
+		tracker.tryTrack(deferred, 1200);
+		expect(tracker.currentTrackedFilePath(makeWorkspace([leaf]))).toBe('a.md');
+	});
+
+	it('markdown tryTrack within 500ms of a non-markdown tryTrack is ignored', () => {
+		const tracker = new EditorFocusTracker();
+		let oldFocused = false;
+		let newFocused = false;
+		tracker.tryTrack(
+			makeMarkdownLeaf(
+				() => {
+					oldFocused = true;
+				},
+				undefined,
+				'a.md',
+			),
+			1000,
+		);
+		tracker.tryTrack(makeEmptyLeaf(), 1300);
+		tracker.tryTrack(
+			makeMarkdownLeaf(
+				() => {
+					newFocused = true;
+				},
+				undefined,
+				'b.md',
+			),
+			1400,
+		);
+		expect(tracker.refocus()).toBe(true);
+		expect(oldFocused).toBe(true);
+		expect(newFocused).toBe(false);
+	});
+
+	it('markdown tryTrack 501ms after a non-markdown tryTrack is tracked', () => {
+		const tracker = new EditorFocusTracker();
+		tracker.tryTrack(makeMarkdownLeaf(() => {}, undefined, 'a.md'), 1000);
+		tracker.tryTrack(makeEmptyLeaf(), 1100);
+		const late = makeMarkdownLeaf(() => {}, undefined, 'b.md');
+		tracker.tryTrack(late, 1100 + 501);
+		expect(tracker.currentTrackedFilePath(makeWorkspace([late]))).toBe('b.md');
+	});
+
+	it('two rapid editor activations after a pane click are both ignored', () => {
+		const tracker = new EditorFocusTracker();
+		const original = makeMarkdownLeaf(() => {}, undefined, 'a.md');
+		tracker.tryTrack(original, 1000);
+		tracker.tryTrack(makeEmptyLeaf(), 1100); // the pane click
+		const deferred1 = makeMarkdownLeaf(() => {}, undefined, 'b.md');
+		const deferred2 = makeMarkdownLeaf(() => {}, undefined, 'c.md');
+		tracker.tryTrack(deferred1, 1200);
+		tracker.tryTrack(deferred2, 1250);
+		// Suppression state must survive the first skipped activation.
+		expect(tracker.currentTrackedFilePath(makeWorkspace([original]))).toBe('a.md');
+	});
+
+	it('editor-to-editor switching with no non-editor leaf still tracks the latest', () => {
+		const tracker = new EditorFocusTracker();
+		tracker.tryTrack(makeMarkdownLeaf(() => {}, undefined, 'a.md'), 1000);
+		const second = makeMarkdownLeaf(() => {}, undefined, 'b.md');
+		tracker.tryTrack(second, 1100);
+		expect(tracker.currentTrackedFilePath(makeWorkspace([second]))).toBe('b.md');
+	});
 });
