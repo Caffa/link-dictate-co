@@ -68,14 +68,13 @@ export default class LinkDictateCoPlugin extends Plugin {
 		this.registerEvent(
 			this.app.workspace.on('active-leaf-change', (leaf) => {
 				if (!leaf) return;
+				// Tracking must run before refresh: refresh reads the tracker.
+				this.editorFocus.tryTrack(leaf);
 				const view = (leaf as { view?: { getViewType?: () => string } }).view;
 				const vt = view?.getViewType?.() ?? null;
 				if (!shouldRefreshForLeafChange(vt)) return;
 				this.refreshView(true);
 			}),
-		);
-		this.registerEvent(
-			this.app.workspace.on('active-leaf-change', (leaf) => this.editorFocus.tryTrack(leaf)),
 		);
 		// README: "Consumers should refresh on the `link-colorer:recolor` workspace event."
 		this.registerEvent(
@@ -83,6 +82,12 @@ export default class LinkDictateCoPlugin extends Plugin {
 		);
 		this.registerEvent(
 			this.app.workspace.on('css-change', () => this.refreshView()),
+		);
+		// Seed the tracker with the restored active editor: the startup
+		// active-leaf-change fires before plugin onload, and clicking an
+		// already-active leaf fires nothing.
+		this.app.workspace.onLayoutReady(() =>
+			this.editorFocus.tryTrack(this.app.workspace.activeLeaf),
 		);
 	}
 

@@ -234,9 +234,14 @@ export class LinkDictateCoView extends ItemView {
 			string,
 			Record<string, number>
 		>;
-		const activeFile = this.app.workspace.getActiveFile();
+		// Follow the last markdown editor the user actually focused; fall back
+		// to the workspace active file only when nothing valid is tracked, so
+		// clicking this pane in another pop-out window cannot repaint the
+		// wrong links.
+		const trackedPath = this.plugin.editorFocus.currentTrackedFilePath(this.app.workspace);
+		const activeFile = trackedPath === null ? this.app.workspace.getActiveFile() : null;
 
-		const currentPath = activeFile?.path ?? '';
+		const currentPath = trackedPath ?? activeFile?.path ?? '';
 		// null (not '') when unknown: the provider treats null as "skip the page
 		// registry" and undefined as "resolve the active file itself".
 		const sourcePath = currentPath || null;
@@ -252,7 +257,7 @@ export class LinkDictateCoView extends ItemView {
 				: undefined;
 
 		const sameFolderUnfiltered =
-			settings.showSameFolder && activeFile
+			settings.showSameFolder && currentPath
 				? sameFolderLinks(resolved, currentPath, VAULT_LINK_LIMIT)
 				: [];
 		const sameFolderFiltered = sameFolderUnfiltered.filter((link) =>
