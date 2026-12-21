@@ -4,10 +4,12 @@ export interface FocusableLeaf {
 
 // After a non-editor pane activates (e.g. clicking the dictation pane in a
 // pop-out window), Obsidian's deferred window-focus activation re-activates
-// that window's most-recent editor leaf ~100ms later. An editor activation
-// this soon after a non-editor leaf is that automatic re-activation, not a
-// user switch, so it must not retarget the tracker.
-const NON_EDITOR_SUPPRESS_MS = 500;
+// that window's most-recent editor leaf ~100ms later (reported as late as
+// 500ms+ in the field). An editor activation this soon after a non-editor
+// leaf is that automatic re-activation, not a user switch, so it must not
+// retarget the tracker. 1000ms still keeps a real editor re-click recoverable
+// with one extra click.
+const NON_EDITOR_SUPPRESS_MS = 1000;
 
 export class EditorFocusTracker {
 	// Wider than the focus-only field so insertAtCursor can call
@@ -34,6 +36,7 @@ export class EditorFocusTracker {
 		const viewType = (view as { getViewType?: () => string }).getViewType?.();
 		if (viewType !== 'markdown') {
 			this.recentNonEditorAt = now;
+			console.debug('[ldc] non-editor leaf focused; suppression armed', viewType ?? '(no view type)');
 			return;
 		}
 		const editor = (view as { editor?: { focus?: () => void } }).editor;
@@ -44,8 +47,12 @@ export class EditorFocusTracker {
 		// Inside the suppression window: the deferred window-restore
 		// re-activation. Skip without retargeting and without consuming the
 		// suppression state, so a second rapid re-activation is skipped too.
-		if (now - this.recentNonEditorAt < NON_EDITOR_SUPPRESS_MS) return;
+		if (now - this.recentNonEditorAt < NON_EDITOR_SUPPRESS_MS) {
+			console.debug('[ldc] skipping re-activation inside suppression window');
+			return;
+		}
 		this.lastView = view as { editor: { focus: () => void; replaceSelection?: (text: string) => void } };
+		console.debug('[ldc] tracking editor', (view as { file?: { path?: unknown } }).file?.path);
 	}
 
 	// Resolves the file path of the last markdown editor the user actually

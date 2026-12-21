@@ -247,7 +247,7 @@ describe('EditorFocusTracker', () => {
 		expect(tracker.currentTrackedFilePath(makeWorkspace([leaf]))).toBe('a.md');
 	});
 
-	it('markdown tryTrack within 500ms of a non-markdown tryTrack is ignored', () => {
+	it('markdown tryTrack within 1000ms of a non-markdown tryTrack is ignored', () => {
 		const tracker = new EditorFocusTracker();
 		let oldFocused = false;
 		let newFocused = false;
@@ -277,12 +277,12 @@ describe('EditorFocusTracker', () => {
 		expect(newFocused).toBe(false);
 	});
 
-	it('markdown tryTrack 501ms after a non-markdown tryTrack is tracked', () => {
+	it('markdown tryTrack 1001ms after a non-markdown tryTrack is tracked', () => {
 		const tracker = new EditorFocusTracker();
 		tracker.tryTrack(makeMarkdownLeaf(() => {}, undefined, 'a.md'), 1000);
 		tracker.tryTrack(makeEmptyLeaf(), 1100);
 		const late = makeMarkdownLeaf(() => {}, undefined, 'b.md');
-		tracker.tryTrack(late, 1100 + 501);
+		tracker.tryTrack(late, 1100 + 1001);
 		expect(tracker.currentTrackedFilePath(makeWorkspace([late]))).toBe('b.md');
 	});
 

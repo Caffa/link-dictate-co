@@ -27,6 +27,10 @@ declare module 'obsidian' {
 }
 
 const REFRESH_DEBOUNCE_MS = 2000;
+// Every leaf change schedules this repaint so the panel re-renders from the
+// tracked editor after Obsidian's deferred window-restore settles, whatever
+// fired in between (coalesced; cleared on unload).
+const RESTORE_REPAINT_MS = 700;
 
 export default class LinkDictateCoPlugin extends Plugin {
 	settings: LinkDictateCoSettings = { ...DEFAULT_SETTINGS };
@@ -36,6 +40,7 @@ export default class LinkDictateCoPlugin extends Plugin {
 	// instance poll.
 	private panelDecider = new PanelOpenDecider();
 	private refreshTimer?: number;
+	private restoreRepaintTimer?: number;
 
 	async onload(): Promise<void> {
 		await this.loadSettings();
@@ -68,10 +73,18 @@ export default class LinkDictateCoPlugin extends Plugin {
 		this.registerEvent(
 			this.app.workspace.on('active-leaf-change', (leaf) => {
 				if (!leaf) return;
+				console.debug('[ldc] leaf-change', (leaf as { view?: { getViewType?: () => string } }).view?.getViewType?.() ?? '(no view type)');
 				// Tracking must run before refresh: refresh reads the tracker.
 				this.editorFocus.tryTrack(leaf);
 				const view = (leaf as { view?: { getViewType?: () => string } }).view;
 				const vt = view?.getViewType?.() ?? null;
+				if (this.restoreRepaintTimer !== undefined) {
+					window.clearTimeout(this.restoreRepaintTimer);
+				}
+				this.restoreRepaintTimer = window.setTimeout(() => {
+					this.restoreRepaintTimer = undefined;
+					this.refreshView(false);
+				}, RESTORE_REPAINT_MS);
 				if (!shouldRefreshForLeafChange(vt)) return;
 				this.refreshView(true);
 			}),
@@ -95,6 +108,10 @@ export default class LinkDictateCoPlugin extends Plugin {
 		if (this.refreshTimer) {
 			window.clearTimeout(this.refreshTimer);
 			this.refreshTimer = undefined;
+		}
+		if (this.restoreRepaintTimer) {
+			window.clearTimeout(this.restoreRepaintTimer);
+			this.restoreRepaintTimer = undefined;
 		}
 	}
 
