@@ -62,7 +62,8 @@ Link Dictate Co panel styles.
 /* Sort-order toggle button, right edge of the header row. Button aesthetic
    mirrors the theme alias-chips: form-field background, hairline border,
    accent-tinted hover, theme-variable colors for light/dark. */
-.link-dictate-co-sort-toggle {
+.link-dictate-co-sort-toggle,
+.link-dictate-co-badge-toggle {
 	flex: none;
 	margin-left: 0.5rem;
 	font: inherit;
@@ -82,7 +83,8 @@ Link Dictate Co panel styles.
 		border-color 0.15s ease;
 }
 
-.link-dictate-co-sort-toggle:hover {
+.link-dictate-co-sort-toggle:hover,
+.link-dictate-co-badge-toggle:hover {
 	background: color-mix(
 		in srgb,
 		var(--interactive-accent) 14%,
@@ -91,7 +93,8 @@ Link Dictate Co panel styles.
 	border-color: var(--background-modifier-border);
 }
 
-.link-dictate-co-sort-toggle:focus-visible {
+.link-dictate-co-sort-toggle:focus-visible,
+.link-dictate-co-badge-toggle:focus-visible {
 	outline: 2px solid var(--interactive-accent);
 	outline-offset: 2px;
 }
@@ -209,6 +212,11 @@ Link Dictate Co panel styles.
 	color: var(--text-muted);
 	flex-shrink: 0;
 	margin-left: 0.5rem;
+}
+
+.link-dictate-co-count.ldc-initials {
+	min-width: 2ch;
+	text-align: center;
 }
 
 .link-dictate-co-alias-row {

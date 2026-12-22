@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'bun:test';
 import {
+	BADGE_MODES,
 	DEFAULT_SETTINGS,
 	autoOpenLabel,
+	badgeModeLabel,
 	mergeSettings,
+	nextBadgeMode,
 	nextSortMode,
 	PanelOpenDecider,
 	shouldOpenPanel,
 	shouldStashPanel,
 	SORT_MODES,
 	sortModeLabel,
+	type BadgeMode,
 	type SortMode,
 } from '../src/settings-core';
 
@@ -52,6 +56,39 @@ describe('sortModeLabel', () => {
 		expect(sortModeLabel('position')).toBe('Position order');
 		expect(sortModeLabel('frequency')).toBe('Frequency order');
 		expect(sortModeLabel('frequency-combined')).toBe('Combined order');
+	});
+});
+
+describe('nextBadgeMode', () => {
+	const asMode = (value: unknown): BadgeMode => value as BadgeMode;
+
+	it('flips count → initials and back', () => {
+		let mode: BadgeMode = 'count';
+		mode = nextBadgeMode(mode);
+		expect(mode).toBe('initials');
+		mode = nextBadgeMode(mode);
+		expect(mode).toBe('count');
+	});
+
+	it('survives persistence round-trips for both modes', () => {
+		for (const mode of BADGE_MODES) {
+			expect(mergeSettings({ badgeMode: mode }).badgeMode).toBe(mode);
+		}
+	});
+
+	it('unknown inputs fall back to count', () => {
+		expect(nextBadgeMode(asMode('numbers'))).toBe('count');
+		expect(nextBadgeMode(asMode(123))).toBe('count');
+		expect(nextBadgeMode(asMode('COUNT'))).toBe('count');
+		expect(nextBadgeMode(asMode(null))).toBe('count');
+		expect(nextBadgeMode(asMode(true))).toBe('count');
+	});
+});
+
+describe('badgeModeLabel', () => {
+	it('labels each mode exactly', () => {
+		expect(badgeModeLabel('count')).toBe('Badges: counts');
+		expect(badgeModeLabel('initials')).toBe('Badges: initials');
 	});
 });
 
@@ -218,6 +255,7 @@ describe('mergeSettings', () => {
 			linkFilters: '',
 			aliasMode: 'used',
 			sortMode: 'position',
+			badgeMode: 'count',
 			displayTheme: 'chips',
 			openOnRecording: true,
 		});
@@ -285,6 +323,33 @@ describe('mergeSettings', () => {
 			expect(mergeSettings({ sortMode: 123 }).sortMode).toBe('position');
 			expect(mergeSettings({ sortMode: true }).sortMode).toBe('position');
 			expect(mergeSettings({ sortMode: null }).sortMode).toBe('position');
+		});
+	});
+
+	describe('badgeMode', () => {
+		it('defaults to count', () => {
+			expect(mergeSettings({}).badgeMode).toBe('count');
+			expect(DEFAULT_SETTINGS.badgeMode).toBe('count');
+		});
+
+		it('keeps the default when badgeMode is missing', () => {
+			expect(mergeSettings({ sortMode: 'frequency' }).badgeMode).toBe('count');
+		});
+
+		it('preserves a valid initials value', () => {
+			expect(mergeSettings({ badgeMode: 'initials' }).badgeMode).toBe('initials');
+			expect(mergeSettings({ badgeMode: 'count' }).badgeMode).toBe('count');
+		});
+
+		it('coerces invalid strings to count', () => {
+			expect(mergeSettings({ badgeMode: 'garbage' }).badgeMode).toBe('count');
+			expect(mergeSettings({ badgeMode: 'INITIALS' }).badgeMode).toBe('count');
+		});
+
+		it('coerces non-string values to count', () => {
+			expect(mergeSettings({ badgeMode: 123 }).badgeMode).toBe('count');
+			expect(mergeSettings({ badgeMode: true }).badgeMode).toBe('count');
+			expect(mergeSettings({ badgeMode: null }).badgeMode).toBe('count');
 		});
 	});
 

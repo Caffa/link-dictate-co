@@ -7,6 +7,19 @@ export function basenameOfTarget(path: string): string {
 	return slash === -1 ? withoutMd : withoutMd.slice(slash + 1);
 }
 
+export function initialsOf(name: string): string {
+	const tokens = name.split(/\s+/).filter((token) => token.length > 0);
+	const first = tokens[0];
+	if (first === undefined) return '';
+	const second = tokens[1];
+	if (second !== undefined) {
+		const a = Array.from(first)[0] ?? '';
+		const b = Array.from(second)[0] ?? '';
+		return (a + b).toUpperCase();
+	}
+	return Array.from(first).slice(0, 2).join('').toUpperCase();
+}
+
 export function parentDirOf(path: string): string {
 	const withoutMd = path.endsWith('.md') ? path.slice(0, -3) : path;
 	const slash = withoutMd.lastIndexOf('/');

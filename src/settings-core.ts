@@ -6,6 +6,10 @@ export type SortMode = 'position' | 'frequency' | 'frequency-combined';
 
 export const SORT_MODES: readonly SortMode[] = ['position', 'frequency', 'frequency-combined'];
 
+export type BadgeMode = 'count' | 'initials';
+
+export const BADGE_MODES: readonly BadgeMode[] = ['count', 'initials'];
+
 export interface LinkDictateCoSettings {
 	port: number;
 	secret: string;
@@ -16,6 +20,7 @@ export interface LinkDictateCoSettings {
 	linkFilters: string;
 	aliasMode: 'all' | 'used';
 	sortMode: SortMode;
+	badgeMode: BadgeMode;
 	displayTheme: DisplayTheme;
 	openOnRecording: boolean;
 }
@@ -30,6 +35,7 @@ export const DEFAULT_SETTINGS: LinkDictateCoSettings = {
 	linkFilters: '',
 	aliasMode: 'used',
 	sortMode: 'position',
+	badgeMode: 'count',
 	displayTheme: 'chips',
 	openOnRecording: true,
 };
@@ -50,6 +56,23 @@ export function sortModeLabel(mode: SortMode): string {
 			return 'Combined order';
 		default:
 			return 'Position order';
+	}
+}
+
+export function nextBadgeMode(mode: BadgeMode): BadgeMode {
+	const idx = BADGE_MODES.indexOf(mode);
+	if (idx === -1) {
+		return 'count';
+	}
+	return BADGE_MODES[(idx + 1) % BADGE_MODES.length] as BadgeMode;
+}
+
+export function badgeModeLabel(mode: BadgeMode): string {
+	switch (mode) {
+		case 'initials':
+			return 'Badges: initials';
+		default:
+			return 'Badges: counts';
 	}
 }
 
@@ -144,6 +167,11 @@ export function mergeSettings(input: unknown): LinkDictateCoSettings {
 		const theme = String(raw.displayTheme);
 		out.displayTheme =
 			theme === 'chips' || theme === 'spine' || theme === 'cards' ? theme : 'chips';
+	}
+
+	if ('badgeMode' in raw) {
+		const mode = raw.badgeMode as BadgeMode;
+		out.badgeMode = BADGE_MODES.includes(mode) ? mode : 'count';
 	}
 
 	return out;

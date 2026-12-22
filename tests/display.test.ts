@@ -4,6 +4,7 @@ import {
 	extractUsedAliases,
 	filterAliases,
 	groupCollisions,
+	initialsOf,
 	insertTargetFor,
 	mergeCurrentAndFolderRows,
 	parentDirOf,
@@ -405,5 +406,59 @@ describe('trimFilterFromBasename', () => {
 
 	it('picks the longest filter when multiple filters start at the same index', () => {
 		expect(trimFilterFromBasename('FooBarBaz', ['foo', 'foobar'])).toBe('Baz');
+	});
+});
+
+describe('initialsOf', () => {
+	it('takes the first letter of the first two words, uppercased', () => {
+		expect(initialsOf('Aline Ossett')).toBe('AO');
+	});
+
+	it('uppercases lowercase names', () => {
+		expect(initialsOf('aline ossett')).toBe('AO');
+	});
+
+	it('takes the first two characters of a single-word name', () => {
+		expect(initialsOf('Pemberton')).toBe('PE');
+	});
+
+	it('returns a single character for a one-character name', () => {
+		expect(initialsOf('X')).toBe('X');
+	});
+
+	it('handles two one-character words', () => {
+		expect(initialsOf('X Y')).toBe('XY');
+	});
+
+	it('collapses repeated whitespace between words', () => {
+		expect(initialsOf('Aline  Ossett')).toBe('AO');
+	});
+
+	it('trims leading and trailing whitespace', () => {
+		expect(initialsOf('  Aline Ossett ')).toBe('AO');
+	});
+
+	it('splits on tabs', () => {
+		expect(initialsOf('Aline\tOssett')).toBe('AO');
+	});
+
+	it('is code-point safe for CJK names', () => {
+		expect(initialsOf('林秀英')).toBe('林秀');
+	});
+
+	it('keeps accented uppercase initials', () => {
+		expect(initialsOf('Émile Zola')).toBe('ÉZ');
+	});
+
+	it('returns empty for an empty string', () => {
+		expect(initialsOf('')).toBe('');
+	});
+
+	it('returns empty for whitespace-only input', () => {
+		expect(initialsOf('   ')).toBe('');
+	});
+
+	it('keeps a leading emoji whole as one code point', () => {
+		expect(initialsOf('😀 Smile')).toBe('😀S');
 	});
 });

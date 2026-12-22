@@ -10,6 +10,7 @@ class FakeEl {
 	cls: string;
 	tag = 'div';
 	text = '';
+	title?: string;
 	children: FakeEl[] = [];
 	listeners = new Map<string, number>();
 	style = { setProperty: () => {}, cssText: '' };
@@ -23,19 +24,20 @@ class FakeEl {
 	createDiv(opts: { cls?: string }): FakeEl {
 		return this.make(opts.cls ?? '');
 	}
-	createSpan(opts: { cls?: string; text?: string }): FakeEl {
-		return this.make(opts.cls ?? '', 'span', opts.text ?? '');
+	createSpan(opts: { cls?: string; text?: string; title?: string }): FakeEl {
+		return this.make(opts.cls ?? '', 'span', opts.text ?? '', opts.title);
 	}
-	createEl(tag: string, opts: { cls?: string; text?: string }): FakeEl {
-		return this.make(opts.cls ?? '', tag, opts.text ?? '');
+	createEl(tag: string, opts: { cls?: string; text?: string; title?: string }): FakeEl {
+		return this.make(opts.cls ?? '', tag, opts.text ?? '', opts.title);
 	}
 	addEventListener(name: string): void {
 		this.listeners.set(name, (this.listeners.get(name) ?? 0) + 1);
 	}
-	private make(cls: string, tag = 'div', text = ''): FakeEl {
+	private make(cls: string, tag = 'div', text = '', title?: string): FakeEl {
 		const el = new FakeEl(cls);
 		el.tag = tag;
 		el.text = text;
+		el.title = title;
 		this.children.push(el);
 		return el;
 	}
@@ -74,6 +76,7 @@ function renderChips(aliases: string[]): FakeEl {
 		'chips',
 		rowModel({ aliases, count: aliases.length }),
 		{ onMain: () => {}, onAlias: () => {} },
+		'count',
 	);
 	return list;
 }
@@ -82,12 +85,19 @@ function renderChips(aliases: string[]): FakeEl {
 function renderTheme(
 	theme: 'chips' | 'spine' | 'cards',
 	overrides: Partial<ThemeRowModel> = {},
+	badgeMode: 'count' | 'initials' = 'count',
 ): FakeEl {
 	const list = new FakeEl('link-dictate-co-list ldc-theme-' + theme);
-	renderThemeRow(list as unknown as HTMLElement, theme, rowModel(overrides), {
-		onMain: () => {},
-		onAlias: () => {},
-	});
+	renderThemeRow(
+		list as unknown as HTMLElement,
+		theme,
+		rowModel(overrides),
+		{
+			onMain: () => {},
+			onAlias: () => {},
+		},
+		badgeMode,
+	);
 	return list;
 }
 
@@ -221,4 +231,108 @@ describe('renderThemeRow accent text coloring', () => {
 			}
 		}
 	});
+});
+
+// --- badge mode (count vs initials) ---
+const THEMES = ['chips', 'spine', 'cards'] as const;
+
+const LEGACY_COUNT_CLASSES: Record<(typeof THEMES)[number], string> = {
+	chips: 'link-dictate-co-count',
+	spine: 'link-dictate-co-count ldc-spine-count',
+	cards: 'link-dictate-co-count ldc-card-count',
+};
+
+describe('renderThemeRow badge mode: count (legacy)', () => {
+	for (const theme of THEMES) {
+		it(`${theme}: shows the count number with legacy classes and no title`, () => {
+			const list = renderTheme(theme, { base: 'Aline Ossett', count: 3 }, 'count');
+			const span = findFirst(list, 'link-dictate-co-count');
+			expect(span).toBeDefined();
+			expect(span?.text).toBe('3');
+			expect(span?.cls).toBe(LEGACY_COUNT_CLASSES[theme]);
+			expect(span?.title).toBeUndefined();
+		});
+
+		it(`${theme}: omits the badge when count is 0`, () => {
+			const list = renderTheme(theme, { base: 'Aline Ossett', count: 0 }, 'count');
+			expect(findFirst(list, 'link-dictate-co-count')).toBeUndefined();
+		});
+	}
+
+	it('keeps count > 0 gating independent of the base name (empty base still shows the number)', () => {
+		const list = renderTheme('chips', { base: '', folder: null, count: 2 }, 'count');
+		const span = findFirst(list, 'link-dictate-co-count');
+		expect(span?.text).toBe('2');
+		expect(span?.cls).toBe('link-dictate-co-count');
+	});
+});
+
+describe('renderThemeRow badge mode: initials', () => {
+	for (const theme of THEMES) {
+		it(`${theme}: renders the monogram with the theme count classes plus ldc-initials`, () => {
+			const list = renderTheme(theme, { base: 'Aline Ossett', count: 3 }, 'initials');
+			const span = findFirst(list, 'link-dictate-co-count');
+			expect(span).toBeDefined();
+			expect(span?.text).toBe('AO');
+			expect(span?.cls).toBe(LEGACY_COUNT_CLASSES[theme] + ' ldc-initials');
+			expect(span?.title).toBe('Aline Ossett, count 3');
+		});
+
+		it(`${theme}: renders the monogram even when count is 0, with the name as title`, () => {
+			const list = renderTheme(theme, { base: 'Aline Ossett', count: 0 }, 'initials');
+			const span = findFirst(list, 'link-dictate-co-count');
+			expect(span).toBeDefined();
+			expect(span?.text).toBe('AO');
+			expect(span?.title).toBe('Aline Ossett');
+		});
+	}
+
+	it('never shows the numeric count in initials mode', () => {
+		const list = renderTheme('chips', { base: 'Aline Ossett', count: 7 }, 'initials');
+		const span = findFirst(list, 'link-dictate-co-count');
+		expect(span?.text).not.toBe('7');
+	});
+
+	it('derives the monogram from base, not from aliases', () => {
+		const list = renderTheme(
+			'chips',
+			{ base: 'Aline Ossett', aliases: ['Ally', 'Zed'], count: 1 },
+			'initials',
+		);
+		const span = findFirst(list, 'link-dictate-co-count');
+		expect(span?.text).toBe('AO');
+		expect(span?.title).toBe('Aline Ossett, count 1');
+	});
+
+	it('falls back to folder when base is empty', () => {
+		const list = renderTheme('spine', { base: '', folder: 'Notes', count: 0 }, 'initials');
+		const span = findFirst(list, 'link-dictate-co-count');
+		expect(span).toBeDefined();
+		expect(span?.text).toBe('NO');
+		expect(span?.title).toBe('Notes');
+	});
+
+	it('falls back to folder title with count when base is empty and count > 0', () => {
+		const list = renderTheme('cards', { base: '', folder: 'Notes', count: 2 }, 'initials');
+		const span = findFirst(list, 'link-dictate-co-count');
+		expect(span?.text).toBe('NO');
+		expect(span?.title).toBe('Notes, count 2');
+	});
+
+	it('renders no badge when both base and folder are empty', () => {
+		const list = renderTheme('chips', { base: '', folder: null, count: 4 }, 'initials');
+		expect(findFirst(list, 'link-dictate-co-count')).toBeUndefined();
+	});
+});
+
+describe('renderThemeRow insert contract across badge modes', () => {
+	for (const theme of THEMES) {
+		for (const badgeMode of ['count', 'initials'] as const) {
+			it(`${theme} × ${badgeMode}: main row still binds exactly one pointerdown insert`, () => {
+				const list = renderTheme(theme, { base: 'Aline Ossett', count: 0 }, badgeMode);
+				expect(countListeners(list, 'pointerdown')).toBe(1);
+				expect(countListeners(list, 'click')).toBe(0);
+			});
+		}
+	}
 });

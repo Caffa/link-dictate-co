@@ -48,7 +48,13 @@ import {
 	isDataReady,
 } from './data-ready';
 import type { DataGateClock } from './data-ready';
-import { autoOpenLabel, nextSortMode, sortModeLabel } from './settings-core';
+import {
+	autoOpenLabel,
+	badgeModeLabel,
+	nextBadgeMode,
+	nextSortMode,
+	sortModeLabel,
+} from './settings-core';
 import { renderThemeRow, themeListClass } from './view-themes';
 
 const VAULT_LINK_LIMIT = 25;
@@ -66,6 +72,7 @@ export class LinkDictateCoView extends ItemView {
 	statusEl: HTMLElement;
 	sentLinksEl: HTMLElement;
 	sortToggleEl: HTMLButtonElement;
+	badgeToggleEl: HTMLButtonElement;
 	autoOpenToggleEl: HTMLButtonElement;
 	currentSectionEl: HTMLElement;
 	sameFolderSectionEl: HTMLElement;
@@ -93,6 +100,11 @@ export class LinkDictateCoView extends ItemView {
 			void this.handleToggleSortMode();
 		});
 		this.renderSortButton();
+		this.badgeToggleEl = headerEl.createEl('button', { cls: 'link-dictate-co-badge-toggle' });
+		this.badgeToggleEl.addEventListener('click', () => {
+			void this.handleToggleBadgeMode();
+		});
+		this.renderBadgeButton();
 		this.renderAutoOpenButton();
 		this.currentSectionEl = this.rootEl.createDiv({ cls: 'link-dictate-co-section' });
 		this.sameFolderSectionEl = this.rootEl.createDiv({ cls: 'link-dictate-co-section' });
@@ -212,6 +224,23 @@ export class LinkDictateCoView extends ItemView {
 		this.plugin.settings.sortMode = nextSortMode(this.plugin.settings.sortMode);
 		await this.plugin.saveData(this.plugin.settings);
 		this.renderSortButton();
+		this.refresh();
+	}
+
+	private renderBadgeButton(): void {
+		const { badgeMode } = this.plugin.settings;
+		this.badgeToggleEl.setText(badgeModeLabel(badgeMode));
+		const tooltip = `Click to switch to ${badgeModeLabel(nextBadgeMode(badgeMode))}`;
+		this.badgeToggleEl.setAttr('title', tooltip);
+		this.badgeToggleEl.setAttr('aria-label', tooltip);
+		this.badgeToggleEl.removeClasses(['ldc-badge-count', 'ldc-badge-initials']);
+		this.badgeToggleEl.addClass(`ldc-badge-${badgeMode}`);
+	}
+
+	private async handleToggleBadgeMode(): Promise<void> {
+		this.plugin.settings.badgeMode = nextBadgeMode(this.plugin.settings.badgeMode);
+		await this.plugin.saveData(this.plugin.settings);
+		this.renderBadgeButton();
 		this.refresh();
 	}
 
@@ -496,6 +525,7 @@ export class LinkDictateCoView extends ItemView {
 					onMain: () => void this.handleInsert(target, firstAlias),
 					onAlias: (alias) => void this.handleInsert(target, alias, true),
 				},
+				this.plugin.settings.badgeMode,
 			);
 		}
 
