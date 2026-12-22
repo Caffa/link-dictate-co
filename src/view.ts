@@ -103,11 +103,6 @@ export class LinkDictateCoView extends ItemView {
 			void this.handleToggleSortMode();
 		});
 		this.renderSortButton();
-		this.badgeToggleEl = headerEl.createEl('button', { cls: 'link-dictate-co-badge-toggle' });
-		this.badgeToggleEl.addEventListener('click', () => {
-			void this.handleToggleBadgeMode();
-		});
-		this.renderBadgeButton();
 		this.renderAutoOpenButton();
 		this.currentSectionEl = this.rootEl.createDiv({ cls: 'link-dictate-co-section' });
 		this.sameFolderSectionEl = this.rootEl.createDiv({ cls: 'link-dictate-co-section' });
@@ -116,6 +111,11 @@ export class LinkDictateCoView extends ItemView {
 			cls: 'link-dictate-co-empty link-dictate-co-global-hint',
 			text: 'No links yet',
 		});
+		this.badgeToggleEl = this.rootEl.createEl('button', { cls: 'link-dictate-co-badge-toggle' });
+		this.badgeToggleEl.addEventListener('click', () => {
+			void this.handleToggleBadgeMode();
+		});
+		this.renderBadgeButton();
 		this.themeToggleEl = this.rootEl.createEl('button', { cls: 'link-dictate-co-theme-toggle' });
 		this.themeToggleEl.addEventListener('click', () => {
 			void this.handleToggleTheme();
@@ -236,7 +236,8 @@ export class LinkDictateCoView extends ItemView {
 	}
 
 	private renderBadgeButton(): void {
-		const { badgeMode } = this.plugin.settings;
+		const { badgeMode, displayTheme } = this.plugin.settings;
+		this.badgeToggleEl.style.display = displayTheme === 'spine' ? '' : 'none';
 		this.badgeToggleEl.setText(badgeModeLabel(badgeMode));
 		const tooltip = `Click to switch to ${badgeModeLabel(nextBadgeMode(badgeMode))}`;
 		this.badgeToggleEl.setAttr('title', tooltip);
@@ -289,6 +290,7 @@ export class LinkDictateCoView extends ItemView {
 	}
 
 	refresh(currentOnly = false): void {
+		this.renderBadgeButton();
 		this.renderThemeButton();
 		const resolved = this.app.metadataCache.resolvedLinks as Record<
 			string,

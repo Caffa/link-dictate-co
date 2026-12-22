@@ -159,6 +159,13 @@ Link Dictate Co panel styles.
 	margin-left: 0;
 }
 
+/* Badge-mode toggle: spine-only, stacked above the theme button. */
+.link-dictate-co-badge-toggle {
+	margin-top: 0.75rem;
+	margin-left: 0;
+	display: block;
+}
+
 .link-dictate-co-list {
 	display: flex;
 	flex-direction: column;
@@ -221,11 +228,6 @@ Link Dictate Co panel styles.
 	color: var(--text-muted);
 	flex-shrink: 0;
 	margin-left: 0.5rem;
-}
-
-.link-dictate-co-count.ldc-initials {
-	min-width: 2ch;
-	text-align: center;
 }
 
 .link-dictate-co-alias-row {

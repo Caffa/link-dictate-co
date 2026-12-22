@@ -21,6 +21,9 @@ class FakeEl {
 	addClass(c: string): void {
 		this.cls += ' ' + c;
 	}
+	setAttr(name: string, value: string): void {
+		if (name === 'title') this.title = value;
+	}
 	createDiv(opts: { cls?: string }): FakeEl {
 		return this.make(opts.cls ?? '');
 	}
@@ -267,61 +270,97 @@ describe('renderThemeRow badge mode: count (legacy)', () => {
 	});
 });
 
-describe('renderThemeRow badge mode: initials', () => {
+describe('renderThemeRow badge mode: initials (spine-only)', () => {
 	for (const theme of THEMES) {
-		it(`${theme}: renders the monogram with the theme count classes plus ldc-initials`, () => {
-			const list = renderTheme(theme, { base: 'Aline Ossett', count: 3 }, 'initials');
-			const span = findFirst(list, 'link-dictate-co-count');
-			expect(span).toBeDefined();
-			expect(span?.text).toBe('AO');
-			expect(span?.cls).toBe(LEGACY_COUNT_CLASSES[theme] + ' ldc-initials');
-			expect(span?.title).toBe('Aline Ossett, count 3');
-		});
+		if (theme === 'spine') {
+			it('spine: swaps the name span to the monogram and keeps the count badge', () => {
+				const list = renderTheme('spine', { base: 'Aline Ossett', count: 3 }, 'initials');
+				const nameSpan = findFirst(list, 'ldc-spine-name');
+				expect(nameSpan?.text).toBe('AO');
+				expect(nameSpan?.title).toBe('Aline Ossett');
+				const badge = findFirst(list, 'link-dictate-co-count');
+				expect(badge).toBeDefined();
+				expect(badge?.text).toBe('3');
+				expect(badge?.cls).toBe(LEGACY_COUNT_CLASSES.spine);
+				expect(badge?.title).toBeUndefined();
+			});
 
-		it(`${theme}: renders the monogram even when count is 0, with the name as title`, () => {
-			const list = renderTheme(theme, { base: 'Aline Ossett', count: 0 }, 'initials');
-			const span = findFirst(list, 'link-dictate-co-count');
-			expect(span).toBeDefined();
-			expect(span?.text).toBe('AO');
-			expect(span?.title).toBe('Aline Ossett');
-		});
+			it('spine: count-0 row shows the monogram only, no badge', () => {
+				const list = renderTheme('spine', { base: 'Aline Ossett', count: 0 }, 'initials');
+				const nameSpan = findFirst(list, 'ldc-spine-name');
+				expect(nameSpan?.text).toBe('AO');
+				expect(nameSpan?.title).toBe('Aline Ossett');
+				expect(findFirst(list, 'link-dictate-co-count')).toBeUndefined();
+			});
+		} else {
+			it(`${theme}: initials mode is ignored — legacy count badge, no ldc-initials`, () => {
+				const list = renderTheme(theme, { base: 'Aline Ossett', count: 3 }, 'initials');
+				const span = findFirst(list, 'link-dictate-co-count');
+				expect(span).toBeDefined();
+				expect(span?.text).toBe('3');
+				expect(span?.cls).toBe(LEGACY_COUNT_CLASSES[theme]);
+				expect(span?.title).toBeUndefined();
+			});
+
+			it(`${theme}: initials mode omits the badge when count is 0`, () => {
+				const list = renderTheme(theme, { base: 'Aline Ossett', count: 0 }, 'initials');
+				expect(findFirst(list, 'link-dictate-co-count')).toBeUndefined();
+			});
+		}
 	}
 
-	it('never shows the numeric count in initials mode', () => {
+	it('chips × initials still shows the numeric count', () => {
 		const list = renderTheme('chips', { base: 'Aline Ossett', count: 7 }, 'initials');
 		const span = findFirst(list, 'link-dictate-co-count');
-		expect(span?.text).not.toBe('7');
+		expect(span?.text).toBe('7');
 	});
 
-	it('derives the monogram from base, not from aliases', () => {
+	it('spine initials: monogram comes from base, not aliases, and the badge stays numeric', () => {
 		const list = renderTheme(
-			'chips',
+			'spine',
 			{ base: 'Aline Ossett', aliases: ['Ally', 'Zed'], count: 1 },
 			'initials',
 		);
-		const span = findFirst(list, 'link-dictate-co-count');
-		expect(span?.text).toBe('AO');
-		expect(span?.title).toBe('Aline Ossett, count 1');
+		const nameSpan = findFirst(list, 'ldc-spine-name');
+		expect(nameSpan?.text).toBe('AO');
+		expect(nameSpan?.title).toBe('Aline Ossett');
+		expect(findFirst(list, 'link-dictate-co-count')?.text).toBe('1');
 	});
 
-	it('falls back to folder when base is empty', () => {
+	it('spine initials: empty base keeps the empty name span (no folder fallback), folder stays', () => {
 		const list = renderTheme('spine', { base: '', folder: 'Notes', count: 0 }, 'initials');
-		const span = findFirst(list, 'link-dictate-co-count');
-		expect(span).toBeDefined();
-		expect(span?.text).toBe('NO');
-		expect(span?.title).toBe('Notes');
+		expect(findFirst(list, 'link-dictate-co-count')).toBeUndefined();
+		const nameSpan = findFirst(list, 'ldc-spine-name');
+		expect(nameSpan?.text).toBe('');
+		expect(nameSpan?.title).toBeUndefined();
+		expect(findFirst(list, 'ldc-spine-folder')?.text).toBe('Notes');
 	});
 
-	it('falls back to folder title with count when base is empty and count > 0', () => {
+	it('cards × initials shows the count badge even when base is empty', () => {
 		const list = renderTheme('cards', { base: '', folder: 'Notes', count: 2 }, 'initials');
 		const span = findFirst(list, 'link-dictate-co-count');
-		expect(span?.text).toBe('NO');
-		expect(span?.title).toBe('Notes, count 2');
+		expect(span?.text).toBe('2');
+		expect(span?.title).toBeUndefined();
 	});
 
-	it('renders no badge when both base and folder are empty', () => {
+	it('chips initials: empty-name row still shows the count', () => {
 		const list = renderTheme('chips', { base: '', folder: null, count: 4 }, 'initials');
-		expect(findFirst(list, 'link-dictate-co-count')).toBeUndefined();
+		const span = findFirst(list, 'link-dictate-co-count');
+		expect(span?.text).toBe('4');
+		expect(span?.title).toBeUndefined();
+	});
+
+	it('spine initials: folder-collision row takes the monogram from base', () => {
+		const list = renderTheme(
+			'spine',
+			{ base: 'Aline Ossett', folder: 'Notes', count: 1 },
+			'initials',
+		);
+		const nameSpan = findFirst(list, 'ldc-spine-name');
+		expect(nameSpan?.text).toBe('AO');
+		expect(nameSpan?.title).toBe('Aline Ossett');
+		expect(findFirst(list, 'ldc-spine-folder')?.text).toBe('Notes');
+		expect(findFirst(list, 'link-dictate-co-count')?.text).toBe('1');
 	});
 });
 

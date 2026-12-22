@@ -26,17 +26,17 @@ export function renderThemeRow(
 ): void {
 	switch (theme) {
 		case 'chips':
-			renderChipsRow(list, row, handlers, badgeMode);
+			renderChipsRow(list, row, handlers);
 			break;
 		case 'spine':
 			renderSpineRow(list, row, handlers, badgeMode);
 			break;
 		case 'cards':
-			renderCardsRow(list, row, handlers, badgeMode);
+			renderCardsRow(list, row, handlers);
 			break;
 		// Unknown future theme values fall back to the default chips layout.
 		default:
-			renderChipsRow(list, row, handlers, badgeMode);
+			renderChipsRow(list, row, handlers);
 			break;
 	}
 }
@@ -79,34 +79,11 @@ function bindAliasInsert(el: HTMLElement, action: () => void): void {
 	});
 }
 
-// Count mode keeps today's exact shape: number only, gated on count > 0, no
-// title attr. Initials mode swaps in a ≤2-char monogram of the row name,
-// rendered whenever a name exists; the title carries the full name for hover.
-function renderBadge(
-	main: HTMLElement,
-	row: ThemeRowModel,
-	classes: string[],
-	badgeMode: BadgeMode,
-): void {
-	if (badgeMode === 'initials') {
-		const name = row.base || row.folder || '';
-		const mono = initialsOf(name);
-		if (mono === '') return;
-		const title = row.count > 0 ? `${name}, count ${row.count}` : name;
-		main.createSpan({ cls: classes.join(' ') + ' ldc-initials', text: mono, title });
-		return;
-	}
-	if (row.count > 0) {
-		main.createSpan({ cls: classes.join(' '), text: String(row.count) });
-	}
-}
-
-// B · tiny header + chip grid
+// B · tiny header + chip grid (counts only — badgeMode is spine-only)
 function renderChipsRow(
 	list: HTMLElement,
 	row: ThemeRowModel,
 	handlers: { onMain: () => void; onAlias: (alias: string) => void },
-	badgeMode: BadgeMode,
 ): void {
 	const rowEl = list.createDiv({ cls: 'link-dictate-co-row ldc-chip-row' });
 	applyRowState(rowEl, row);
@@ -117,7 +94,9 @@ function renderChipsRow(
 	if (row.folder) {
 		main.createSpan({ cls: 'link-dictate-co-folder', text: row.folder });
 	}
-	renderBadge(main, row, ['link-dictate-co-count'], badgeMode);
+	if (row.count > 0) {
+		main.createSpan({ cls: 'link-dictate-co-count', text: String(row.count) });
+	}
 	bindInsert(main, handlers.onMain);
 
 	// No grid (and no phantom gap) when the row has no aliases.
@@ -142,15 +121,22 @@ function renderSpineRow(
 	applyRowState(rowEl, row);
 
 	const main = rowEl.createDiv({ cls: 'link-dictate-co-main ldc-spine' });
+	const mono = badgeMode === 'initials' ? initialsOf(row.base) : '';
+	const useInitials = mono !== '';
 	const targetSpan = main.createSpan({
 		cls: 'link-dictate-co-target ldc-spine-name',
-		text: row.base,
+		text: useInitials ? mono : row.base,
 	});
+	if (useInitials) {
+		targetSpan.setAttr('title', row.base);
+	}
 	applyTextColor(targetSpan, row.accent);
 	if (row.folder) {
 		main.createSpan({ cls: 'ldc-spine-folder', text: row.folder });
 	}
-	renderBadge(main, row, ['link-dictate-co-count', 'ldc-spine-count'], badgeMode);
+	if (row.count > 0) {
+		main.createSpan({ cls: 'link-dictate-co-count ldc-spine-count', text: String(row.count) });
+	}
 	bindInsert(main, handlers.onMain);
 
 	const col = rowEl.createDiv({ cls: 'ldc-spine-col' });
@@ -161,12 +147,11 @@ function renderSpineRow(
 	}
 }
 
-// C · card + full-width alias buttons
+// C · card + full-width alias buttons (counts only — badgeMode is spine-only)
 function renderCardsRow(
 	list: HTMLElement,
 	row: ThemeRowModel,
 	handlers: { onMain: () => void; onAlias: (alias: string) => void },
-	badgeMode: BadgeMode,
 ): void {
 	const rowEl = list.createDiv({ cls: 'link-dictate-co-row ldc-card' });
 	applyRowState(rowEl, row);
@@ -180,7 +165,12 @@ function renderCardsRow(
 	if (row.folder) {
 		main.createSpan({ cls: 'ldc-card-fol', text: row.folder });
 	}
-	renderBadge(main, row, ['link-dictate-co-count', 'ldc-card-count'], badgeMode);
+	if (row.count > 0) {
+		main.createSpan({
+			cls: 'link-dictate-co-count ldc-card-count',
+			text: String(row.count),
+		});
+	}
 	bindInsert(main, handlers.onMain);
 
 	for (const alias of row.aliases) {
