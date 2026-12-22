@@ -2,7 +2,7 @@
 // Pure DOM builders: no Handy imports, no plugin state.
 import { styleForColor } from './linkcolor-api';
 import { initialsOf } from './display';
-import type { BadgeMode, DisplayTheme } from './settings-core';
+import type { DisplayTheme, SpineNameMode } from './settings-core';
 
 export interface ThemeRowModel {
 	base: string;
@@ -22,14 +22,15 @@ export function renderThemeRow(
 	theme: DisplayTheme,
 	row: ThemeRowModel,
 	handlers: { onMain: () => void; onAlias: (alias: string) => void },
-	badgeMode: BadgeMode,
+	spineNameMode: SpineNameMode,
+	showCounts: boolean,
 ): void {
 	switch (theme) {
 		case 'chips':
 			renderChipsRow(list, row, handlers);
 			break;
 		case 'spine':
-			renderSpineRow(list, row, handlers, badgeMode);
+			renderSpineRow(list, row, handlers, spineNameMode, showCounts);
 			break;
 		case 'cards':
 			renderCardsRow(list, row, handlers);
@@ -79,7 +80,7 @@ function bindAliasInsert(el: HTMLElement, action: () => void): void {
 	});
 }
 
-// B · tiny header + chip grid (counts only — badgeMode is spine-only)
+// B · tiny header + chip grid (counts only — name and count toggles are spine-only)
 function renderChipsRow(
 	list: HTMLElement,
 	row: ThemeRowModel,
@@ -115,13 +116,14 @@ function renderSpineRow(
 	list: HTMLElement,
 	row: ThemeRowModel,
 	handlers: { onMain: () => void; onAlias: (alias: string) => void },
-	badgeMode: BadgeMode,
+	spineNameMode: SpineNameMode,
+	showCounts: boolean,
 ): void {
 	const rowEl = list.createDiv({ cls: 'link-dictate-co-row ldc-spine-row' });
 	applyRowState(rowEl, row);
 
 	const main = rowEl.createDiv({ cls: 'link-dictate-co-main ldc-spine' });
-	const mono = badgeMode === 'initials' ? initialsOf(row.base) : '';
+	const mono = spineNameMode === 'initials' ? initialsOf(row.base) : '';
 	const useInitials = mono !== '';
 	const targetSpan = main.createSpan({
 		cls: 'link-dictate-co-target ldc-spine-name',
@@ -134,7 +136,7 @@ function renderSpineRow(
 	if (row.folder) {
 		main.createSpan({ cls: 'ldc-spine-folder', text: row.folder });
 	}
-	if (row.count > 0) {
+	if (row.count > 0 && showCounts) {
 		main.createSpan({ cls: 'link-dictate-co-count ldc-spine-count', text: String(row.count) });
 	}
 	bindInsert(main, handlers.onMain);
@@ -147,7 +149,7 @@ function renderSpineRow(
 	}
 }
 
-// C · card + full-width alias buttons (counts only — badgeMode is spine-only)
+// C · card + full-width alias buttons (counts only — name and count toggles are spine-only)
 function renderCardsRow(
 	list: HTMLElement,
 	row: ThemeRowModel,

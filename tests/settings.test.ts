@@ -1,23 +1,23 @@
 import { describe, expect, it } from 'bun:test';
 import {
-	BADGE_MODES,
 	DEFAULT_SETTINGS,
 	DISPLAY_THEMES,
 	autoOpenLabel,
-	badgeModeLabel,
 	displayThemeButtonLabel,
 	mergeSettings,
-	nextBadgeMode,
 	nextDisplayTheme,
 	nextSortMode,
+	nextSpineNameMode,
 	PanelOpenDecider,
 	shouldOpenPanel,
 	shouldStashPanel,
 	SORT_MODES,
 	sortModeLabel,
-	type BadgeMode,
+	spineCountsLabel,
+	spineNameModeLabel,
 	type DisplayTheme,
 	type SortMode,
+	type SpineNameMode,
 } from '../src/settings-core';
 
 describe('nextSortMode', () => {
@@ -63,36 +63,43 @@ describe('sortModeLabel', () => {
 	});
 });
 
-describe('nextBadgeMode', () => {
-	const asMode = (value: unknown): BadgeMode => value as BadgeMode;
+describe('nextSpineNameMode', () => {
+	const asMode = (value: unknown): SpineNameMode => value as SpineNameMode;
 
-	it('flips count → initials and back', () => {
-		let mode: BadgeMode = 'count';
-		mode = nextBadgeMode(mode);
+	it('cycles names → initials and back', () => {
+		let mode: SpineNameMode = 'names';
+		mode = nextSpineNameMode(mode);
 		expect(mode).toBe('initials');
-		mode = nextBadgeMode(mode);
-		expect(mode).toBe('count');
+		mode = nextSpineNameMode(mode);
+		expect(mode).toBe('names');
 	});
 
 	it('survives persistence round-trips for both modes', () => {
-		for (const mode of BADGE_MODES) {
-			expect(mergeSettings({ badgeMode: mode }).badgeMode).toBe(mode);
+		for (const mode of ['names', 'initials'] as const) {
+			expect(mergeSettings({ spineNameMode: mode }).spineNameMode).toBe(mode);
 		}
 	});
 
-	it('unknown inputs fall back to count', () => {
-		expect(nextBadgeMode(asMode('numbers'))).toBe('count');
-		expect(nextBadgeMode(asMode(123))).toBe('count');
-		expect(nextBadgeMode(asMode('COUNT'))).toBe('count');
-		expect(nextBadgeMode(asMode(null))).toBe('count');
-		expect(nextBadgeMode(asMode(true))).toBe('count');
+	it('unknown inputs fall back to names', () => {
+		expect(nextSpineNameMode(asMode('badges'))).toBe('names');
+		expect(nextSpineNameMode(asMode(123))).toBe('names');
+		expect(nextSpineNameMode(asMode('NAMES'))).toBe('names');
+		expect(nextSpineNameMode(asMode(null))).toBe('names');
+		expect(nextSpineNameMode(asMode(true))).toBe('names');
 	});
 });
 
-describe('badgeModeLabel', () => {
+describe('spineNameModeLabel', () => {
 	it('labels each mode exactly', () => {
-		expect(badgeModeLabel('count')).toBe('Badges: counts');
-		expect(badgeModeLabel('initials')).toBe('Badges: initials');
+		expect(spineNameModeLabel('names')).toBe('Names: names');
+		expect(spineNameModeLabel('initials')).toBe('Names: initials');
+	});
+});
+
+describe('spineCountsLabel', () => {
+	it('labels shown and hidden counts exactly', () => {
+		expect(spineCountsLabel(true)).toBe('Counts: shown');
+		expect(spineCountsLabel(false)).toBe('Counts: hidden');
 	});
 });
 
@@ -295,7 +302,8 @@ describe('mergeSettings', () => {
 			linkFilters: '',
 			aliasMode: 'used',
 			sortMode: 'position',
-			badgeMode: 'count',
+			spineNameMode: 'names',
+			spineShowCounts: true,
 			displayTheme: 'chips',
 			openOnRecording: true,
 		});
@@ -366,30 +374,88 @@ describe('mergeSettings', () => {
 		});
 	});
 
-	describe('badgeMode', () => {
-		it('defaults to count', () => {
-			expect(mergeSettings({}).badgeMode).toBe('count');
-			expect(DEFAULT_SETTINGS.badgeMode).toBe('count');
+	describe('spineNameMode', () => {
+		it('defaults to names', () => {
+			expect(mergeSettings({}).spineNameMode).toBe('names');
+			expect(DEFAULT_SETTINGS.spineNameMode).toBe('names');
 		});
 
-		it('keeps the default when badgeMode is missing', () => {
-			expect(mergeSettings({ sortMode: 'frequency' }).badgeMode).toBe('count');
+		it('keeps the default when spineNameMode is missing', () => {
+			expect(mergeSettings({ sortMode: 'frequency' }).spineNameMode).toBe('names');
 		});
 
 		it('preserves a valid initials value', () => {
-			expect(mergeSettings({ badgeMode: 'initials' }).badgeMode).toBe('initials');
-			expect(mergeSettings({ badgeMode: 'count' }).badgeMode).toBe('count');
+			expect(mergeSettings({ spineNameMode: 'initials' }).spineNameMode).toBe('initials');
+			expect(mergeSettings({ spineNameMode: 'names' }).spineNameMode).toBe('names');
 		});
 
-		it('coerces invalid strings to count', () => {
-			expect(mergeSettings({ badgeMode: 'garbage' }).badgeMode).toBe('count');
-			expect(mergeSettings({ badgeMode: 'INITIALS' }).badgeMode).toBe('count');
+		it('coerces invalid strings to names', () => {
+			expect(mergeSettings({ spineNameMode: 'INITIALS' }).spineNameMode).toBe('names');
+			expect(mergeSettings({ spineNameMode: 'garbage' }).spineNameMode).toBe('names');
 		});
 
-		it('coerces non-string values to count', () => {
-			expect(mergeSettings({ badgeMode: 123 }).badgeMode).toBe('count');
-			expect(mergeSettings({ badgeMode: true }).badgeMode).toBe('count');
-			expect(mergeSettings({ badgeMode: null }).badgeMode).toBe('count');
+		it('coerces non-string values to names', () => {
+			expect(mergeSettings({ spineNameMode: 123 }).spineNameMode).toBe('names');
+			expect(mergeSettings({ spineNameMode: true }).spineNameMode).toBe('names');
+			expect(mergeSettings({ spineNameMode: null }).spineNameMode).toBe('names');
+		});
+	});
+
+	describe('spineShowCounts', () => {
+		it('defaults to true', () => {
+			expect(mergeSettings({}).spineShowCounts).toBe(true);
+			expect(DEFAULT_SETTINGS.spineShowCounts).toBe(true);
+		});
+
+		it('keeps the default when spineShowCounts is missing', () => {
+			expect(mergeSettings({ sortMode: 'frequency' }).spineShowCounts).toBe(true);
+		});
+
+		it('preserves a valid false value', () => {
+			expect(mergeSettings({ spineShowCounts: false }).spineShowCounts).toBe(false);
+			expect(mergeSettings({ spineShowCounts: true }).spineShowCounts).toBe(true);
+		});
+
+		it('coerces non-boolean values to true', () => {
+			expect(mergeSettings({ spineShowCounts: 123 }).spineShowCounts).toBe(true);
+			expect(mergeSettings({ spineShowCounts: 'false' }).spineShowCounts).toBe(true);
+			expect(mergeSettings({ spineShowCounts: null }).spineShowCounts).toBe(true);
+		});
+	});
+
+	describe('badgeMode migration', () => {
+		it('maps legacy badgeMode initials to spineNameMode initials with counts shown', () => {
+			const result = mergeSettings({ badgeMode: 'initials' });
+			expect(result.spineNameMode).toBe('initials');
+			expect(result.spineShowCounts).toBe(true);
+		});
+
+		it('maps legacy badgeMode count to spineNameMode names', () => {
+			expect(mergeSettings({ badgeMode: 'count' }).spineNameMode).toBe('names');
+		});
+
+		it('lets an explicit spineNameMode win over a stale legacy badgeMode', () => {
+			const result = mergeSettings({ badgeMode: 'initials', spineNameMode: 'names' });
+			expect(result.spineNameMode).toBe('names');
+		});
+
+		it('ignores garbage legacy badgeMode values', () => {
+			const result = mergeSettings({ badgeMode: 'garbage' });
+			expect(result.spineNameMode).toBe('names');
+			expect(result.spineShowCounts).toBe(true);
+		});
+
+		it('drops the legacy badgeMode key from the merged result', () => {
+			const result = mergeSettings({ badgeMode: 'initials' });
+			expect(result).not.toHaveProperty('badgeMode');
+		});
+	});
+
+	describe('spine migration defaults', () => {
+		it('missing keys keep both spine defaults', () => {
+			const result = mergeSettings({ port: 5000 });
+			expect(result.spineNameMode).toBe('names');
+			expect(result.spineShowCounts).toBe(true);
 		});
 	});
 

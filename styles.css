@@ -64,6 +64,7 @@ Link Dictate Co panel styles.
    accent-tinted hover, theme-variable colors for light/dark. */
 .link-dictate-co-sort-toggle,
 .link-dictate-co-badge-toggle,
+.link-dictate-co-counts-toggle,
 .link-dictate-co-theme-toggle {
 	flex: none;
 	margin-left: 0.5rem;
@@ -86,6 +87,7 @@ Link Dictate Co panel styles.
 
 .link-dictate-co-sort-toggle:hover,
 .link-dictate-co-badge-toggle:hover,
+.link-dictate-co-counts-toggle:hover,
 .link-dictate-co-theme-toggle:hover {
 	background: color-mix(
 		in srgb,
@@ -97,6 +99,7 @@ Link Dictate Co panel styles.
 
 .link-dictate-co-sort-toggle:focus-visible,
 .link-dictate-co-badge-toggle:focus-visible,
+.link-dictate-co-counts-toggle:focus-visible,
 .link-dictate-co-theme-toggle:focus-visible {
 	outline: 2px solid var(--interactive-accent);
 	outline-offset: 2px;
@@ -153,17 +156,17 @@ Link Dictate Co panel styles.
 	border-color: var(--interactive-accent);
 }
 
-/* Theme-cycle footer button, end of the pane below sections + hint. */
+/* Theme-cycle footer button, leftmost of the one-line spine footer row. */
 .link-dictate-co-theme-toggle {
 	margin-top: 0.75rem;
 	margin-left: 0;
 }
 
-/* Badge-mode toggle: spine-only, stacked above the theme button. */
-.link-dictate-co-badge-toggle {
+/* Names + counts spine toggles: one inline row to the theme button's right. */
+.link-dictate-co-badge-toggle,
+.link-dictate-co-counts-toggle {
 	margin-top: 0.75rem;
-	margin-left: 0;
-	display: block;
+	margin-left: 0.5rem;
 }
 
 .link-dictate-co-list {

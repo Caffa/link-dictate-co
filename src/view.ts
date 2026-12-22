@@ -50,12 +50,13 @@ import {
 import type { DataGateClock } from './data-ready';
 import {
 	autoOpenLabel,
-	badgeModeLabel,
 	displayThemeButtonLabel,
-	nextBadgeMode,
 	nextDisplayTheme,
 	nextSortMode,
+	nextSpineNameMode,
 	sortModeLabel,
+	spineCountsLabel,
+	spineNameModeLabel,
 } from './settings-core';
 import { renderThemeRow, themeListClass } from './view-themes';
 
@@ -75,6 +76,7 @@ export class LinkDictateCoView extends ItemView {
 	sentLinksEl: HTMLElement;
 	sortToggleEl: HTMLButtonElement;
 	badgeToggleEl: HTMLButtonElement;
+	countsToggleEl: HTMLButtonElement;
 	private themeToggleEl!: HTMLElement;
 	autoOpenToggleEl: HTMLButtonElement;
 	currentSectionEl: HTMLElement;
@@ -111,16 +113,21 @@ export class LinkDictateCoView extends ItemView {
 			cls: 'link-dictate-co-empty link-dictate-co-global-hint',
 			text: 'No links yet',
 		});
-		this.badgeToggleEl = this.rootEl.createEl('button', { cls: 'link-dictate-co-badge-toggle' });
-		this.badgeToggleEl.addEventListener('click', () => {
-			void this.handleToggleBadgeMode();
-		});
-		this.renderBadgeButton();
 		this.themeToggleEl = this.rootEl.createEl('button', { cls: 'link-dictate-co-theme-toggle' });
 		this.themeToggleEl.addEventListener('click', () => {
 			void this.handleToggleTheme();
 		});
 		this.renderThemeButton();
+		this.badgeToggleEl = this.rootEl.createEl('button', { cls: 'link-dictate-co-badge-toggle' });
+		this.badgeToggleEl.addEventListener('click', () => {
+			void this.handleToggleNameMode();
+		});
+		this.renderNamesButton();
+		this.countsToggleEl = this.rootEl.createEl('button', { cls: 'link-dictate-co-counts-toggle' });
+		this.countsToggleEl.addEventListener('click', () => {
+			void this.handleToggleCounts();
+		});
+		this.renderCountsButton();
 		const clock: DataGateClock = {
 			now: () => Date.now(),
 			schedule: (fn, delayMs) => {
@@ -235,21 +242,43 @@ export class LinkDictateCoView extends ItemView {
 		this.refresh();
 	}
 
-	private renderBadgeButton(): void {
-		const { badgeMode, displayTheme } = this.plugin.settings;
+	private renderNamesButton(): void {
+		const { spineNameMode, displayTheme } = this.plugin.settings;
 		this.badgeToggleEl.style.display = displayTheme === 'spine' ? '' : 'none';
-		this.badgeToggleEl.setText(badgeModeLabel(badgeMode));
-		const tooltip = `Click to switch to ${badgeModeLabel(nextBadgeMode(badgeMode))}`;
+		this.badgeToggleEl.setText(spineNameModeLabel(spineNameMode));
+		const tooltip = `Click to switch to ${spineNameModeLabel(nextSpineNameMode(spineNameMode))}`;
 		this.badgeToggleEl.setAttr('title', tooltip);
 		this.badgeToggleEl.setAttr('aria-label', tooltip);
-		this.badgeToggleEl.removeClasses(['ldc-badge-count', 'ldc-badge-initials']);
-		this.badgeToggleEl.addClass(`ldc-badge-${badgeMode}`);
+		this.badgeToggleEl.removeClasses(['ldc-namemode-names', 'ldc-namemode-initials']);
+		this.badgeToggleEl.addClass(`ldc-namemode-${spineNameMode}`);
 	}
 
-	private async handleToggleBadgeMode(): Promise<void> {
-		this.plugin.settings.badgeMode = nextBadgeMode(this.plugin.settings.badgeMode);
+	private async handleToggleNameMode(): Promise<void> {
+		this.plugin.settings.spineNameMode = nextSpineNameMode(this.plugin.settings.spineNameMode);
+		if (
+			this.plugin.settings.spineNameMode === 'initials' &&
+			this.plugin.settings.spineShowCounts
+		) {
+			this.plugin.settings.spineShowCounts = false;
+		}
 		await this.plugin.saveData(this.plugin.settings);
-		this.renderBadgeButton();
+		this.refresh();
+	}
+
+	private renderCountsButton(): void {
+		const { spineShowCounts, displayTheme } = this.plugin.settings;
+		this.countsToggleEl.style.display = displayTheme === 'spine' ? '' : 'none';
+		this.countsToggleEl.setText(spineCountsLabel(spineShowCounts));
+		const tooltip = `Click to switch to ${spineCountsLabel(!spineShowCounts)}`;
+		this.countsToggleEl.setAttr('title', tooltip);
+		this.countsToggleEl.setAttr('aria-label', tooltip);
+		this.countsToggleEl.removeClasses(['ldc-counts-on', 'ldc-counts-off']);
+		this.countsToggleEl.addClass(spineShowCounts ? 'ldc-counts-on' : 'ldc-counts-off');
+	}
+
+	private async handleToggleCounts(): Promise<void> {
+		this.plugin.settings.spineShowCounts = !this.plugin.settings.spineShowCounts;
+		await this.plugin.saveData(this.plugin.settings);
 		this.refresh();
 	}
 
@@ -290,7 +319,8 @@ export class LinkDictateCoView extends ItemView {
 	}
 
 	refresh(currentOnly = false): void {
-		this.renderBadgeButton();
+		this.renderNamesButton();
+		this.renderCountsButton();
 		this.renderThemeButton();
 		const resolved = this.app.metadataCache.resolvedLinks as Record<
 			string,
@@ -553,7 +583,8 @@ export class LinkDictateCoView extends ItemView {
 					onMain: () => void this.handleInsert(target, firstAlias),
 					onAlias: (alias) => void this.handleInsert(target, alias, true),
 				},
-				this.plugin.settings.badgeMode,
+				this.plugin.settings.spineNameMode,
+				this.plugin.settings.spineShowCounts,
 			);
 		}
 

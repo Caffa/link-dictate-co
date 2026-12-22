@@ -6,9 +6,9 @@ export type SortMode = 'position' | 'frequency' | 'frequency-combined';
 
 export const SORT_MODES: readonly SortMode[] = ['position', 'frequency', 'frequency-combined'];
 
-export type BadgeMode = 'count' | 'initials';
+export type SpineNameMode = 'names' | 'initials';
 
-export const BADGE_MODES: readonly BadgeMode[] = ['count', 'initials'];
+export const SPINE_NAME_MODES: readonly SpineNameMode[] = ['names', 'initials'];
 
 export const DISPLAY_THEMES: readonly DisplayTheme[] = ['chips', 'spine', 'cards'];
 
@@ -22,7 +22,8 @@ export interface LinkDictateCoSettings {
 	linkFilters: string;
 	aliasMode: 'all' | 'used';
 	sortMode: SortMode;
-	badgeMode: BadgeMode;
+	spineNameMode: SpineNameMode;
+	spineShowCounts: boolean;
 	displayTheme: DisplayTheme;
 	openOnRecording: boolean;
 }
@@ -37,7 +38,8 @@ export const DEFAULT_SETTINGS: LinkDictateCoSettings = {
 	linkFilters: '',
 	aliasMode: 'used',
 	sortMode: 'position',
-	badgeMode: 'count',
+	spineNameMode: 'names',
+	spineShowCounts: true,
 	displayTheme: 'chips',
 	openOnRecording: true,
 };
@@ -61,20 +63,20 @@ export function sortModeLabel(mode: SortMode): string {
 	}
 }
 
-export function nextBadgeMode(mode: BadgeMode): BadgeMode {
-	const idx = BADGE_MODES.indexOf(mode);
+export function nextSpineNameMode(mode: SpineNameMode): SpineNameMode {
+	const idx = SPINE_NAME_MODES.indexOf(mode);
 	if (idx === -1) {
-		return 'count';
+		return 'names';
 	}
-	return BADGE_MODES[(idx + 1) % BADGE_MODES.length] as BadgeMode;
+	return SPINE_NAME_MODES[(idx + 1) % SPINE_NAME_MODES.length] as SpineNameMode;
 }
 
-export function badgeModeLabel(mode: BadgeMode): string {
+export function spineNameModeLabel(mode: SpineNameMode): string {
 	switch (mode) {
 		case 'initials':
-			return 'Badges: initials';
+			return 'Names: initials';
 		default:
-			return 'Badges: counts';
+			return 'Names: names';
 	}
 }
 
@@ -95,6 +97,10 @@ export function displayThemeButtonLabel(mode: DisplayTheme): string {
 		default:
 			return 'Theme: chips';
 	}
+}
+
+export function spineCountsLabel(showCounts: boolean): 'Counts: shown' | 'Counts: hidden' {
+	return showCounts ? 'Counts: shown' : 'Counts: hidden';
 }
 
 export function shouldOpenPanel(
@@ -190,9 +196,19 @@ export function mergeSettings(input: unknown): LinkDictateCoSettings {
 			theme === 'chips' || theme === 'spine' || theme === 'cards' ? theme : 'chips';
 	}
 
-	if ('badgeMode' in raw) {
-		const mode = raw.badgeMode as BadgeMode;
-		out.badgeMode = BADGE_MODES.includes(mode) ? mode : 'count';
+	if ('spineNameMode' in raw) {
+		const mode = raw.spineNameMode as SpineNameMode;
+		out.spineNameMode = SPINE_NAME_MODES.includes(mode) ? mode : 'names';
+	}
+
+	if ('spineShowCounts' in raw && typeof raw.spineShowCounts === 'boolean') {
+		out.spineShowCounts = raw.spineShowCounts;
+	}
+
+	// One-time migration: legacy badgeMode 'initials' users keep monograms;
+	// spineShowCounts stays true (counts-off is click-time, not data).
+	if ('badgeMode' in raw && raw.badgeMode === 'initials' && !('spineNameMode' in raw)) {
+		out.spineNameMode = 'initials';
 	}
 
 	return out;
