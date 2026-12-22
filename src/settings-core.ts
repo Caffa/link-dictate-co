@@ -10,6 +10,8 @@ export type BadgeMode = 'count' | 'initials';
 
 export const BADGE_MODES: readonly BadgeMode[] = ['count', 'initials'];
 
+export const DISPLAY_THEMES: readonly DisplayTheme[] = ['chips', 'spine', 'cards'];
+
 export interface LinkDictateCoSettings {
 	port: number;
 	secret: string;
@@ -73,6 +75,25 @@ export function badgeModeLabel(mode: BadgeMode): string {
 			return 'Badges: initials';
 		default:
 			return 'Badges: counts';
+	}
+}
+
+export function nextDisplayTheme(theme: DisplayTheme): DisplayTheme {
+	const idx = DISPLAY_THEMES.indexOf(theme);
+	if (idx === -1) {
+		return 'chips';
+	}
+	return DISPLAY_THEMES[(idx + 1) % DISPLAY_THEMES.length] as DisplayTheme;
+}
+
+export function displayThemeButtonLabel(mode: DisplayTheme): string {
+	switch (mode) {
+		case 'spine':
+			return 'Theme: spine';
+		case 'cards':
+			return 'Theme: cards';
+		default:
+			return 'Theme: chips';
 	}
 }
 

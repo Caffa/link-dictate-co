@@ -51,7 +51,9 @@ import type { DataGateClock } from './data-ready';
 import {
 	autoOpenLabel,
 	badgeModeLabel,
+	displayThemeButtonLabel,
 	nextBadgeMode,
+	nextDisplayTheme,
 	nextSortMode,
 	sortModeLabel,
 } from './settings-core';
@@ -73,6 +75,7 @@ export class LinkDictateCoView extends ItemView {
 	sentLinksEl: HTMLElement;
 	sortToggleEl: HTMLButtonElement;
 	badgeToggleEl: HTMLButtonElement;
+	private themeToggleEl!: HTMLElement;
 	autoOpenToggleEl: HTMLButtonElement;
 	currentSectionEl: HTMLElement;
 	sameFolderSectionEl: HTMLElement;
@@ -113,6 +116,11 @@ export class LinkDictateCoView extends ItemView {
 			cls: 'link-dictate-co-empty link-dictate-co-global-hint',
 			text: 'No links yet',
 		});
+		this.themeToggleEl = this.rootEl.createEl('button', { cls: 'link-dictate-co-theme-toggle' });
+		this.themeToggleEl.addEventListener('click', () => {
+			void this.handleToggleTheme();
+		});
+		this.renderThemeButton();
 		const clock: DataGateClock = {
 			now: () => Date.now(),
 			schedule: (fn, delayMs) => {
@@ -244,6 +252,23 @@ export class LinkDictateCoView extends ItemView {
 		this.refresh();
 	}
 
+	private renderThemeButton(): void {
+		const { displayTheme } = this.plugin.settings;
+		this.themeToggleEl.setText(displayThemeButtonLabel(displayTheme));
+		const tooltip = `Click to switch to ${displayThemeButtonLabel(nextDisplayTheme(displayTheme))}`;
+		this.themeToggleEl.setAttr('title', tooltip);
+		this.themeToggleEl.setAttr('aria-label', tooltip);
+		this.themeToggleEl.removeClasses(['ldc-theme-chips', 'ldc-theme-spine', 'ldc-theme-cards']);
+		this.themeToggleEl.addClass(`ldc-theme-${displayTheme}`);
+	}
+
+	private async handleToggleTheme(): Promise<void> {
+		this.plugin.settings.displayTheme = nextDisplayTheme(this.plugin.settings.displayTheme);
+		await this.plugin.saveData(this.plugin.settings);
+		this.renderThemeButton();
+		this.refresh();
+	}
+
 	private renderAutoOpenButton(): void {
 		const enabled = this.plugin.settings.openOnRecording;
 		this.autoOpenToggleEl.setText(autoOpenLabel(enabled));
@@ -264,6 +289,7 @@ export class LinkDictateCoView extends ItemView {
 	}
 
 	refresh(currentOnly = false): void {
+		this.renderThemeButton();
 		const resolved = this.app.metadataCache.resolvedLinks as Record<
 			string,
 			Record<string, number>

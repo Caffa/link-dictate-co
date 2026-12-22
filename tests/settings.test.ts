@@ -2,10 +2,13 @@ import { describe, expect, it } from 'bun:test';
 import {
 	BADGE_MODES,
 	DEFAULT_SETTINGS,
+	DISPLAY_THEMES,
 	autoOpenLabel,
 	badgeModeLabel,
+	displayThemeButtonLabel,
 	mergeSettings,
 	nextBadgeMode,
+	nextDisplayTheme,
 	nextSortMode,
 	PanelOpenDecider,
 	shouldOpenPanel,
@@ -13,6 +16,7 @@ import {
 	SORT_MODES,
 	sortModeLabel,
 	type BadgeMode,
+	type DisplayTheme,
 	type SortMode,
 } from '../src/settings-core';
 
@@ -89,6 +93,42 @@ describe('badgeModeLabel', () => {
 	it('labels each mode exactly', () => {
 		expect(badgeModeLabel('count')).toBe('Badges: counts');
 		expect(badgeModeLabel('initials')).toBe('Badges: initials');
+	});
+});
+
+describe('nextDisplayTheme', () => {
+	const asMode = (value: unknown): DisplayTheme => value as DisplayTheme;
+
+	it('cycles chips → spine → cards and wraps back to chips', () => {
+		let mode: DisplayTheme = 'chips';
+		mode = nextDisplayTheme(mode);
+		expect(mode).toBe('spine');
+		mode = nextDisplayTheme(mode);
+		expect(mode).toBe('cards');
+		mode = nextDisplayTheme(mode);
+		expect(mode).toBe('chips');
+	});
+
+	it('survives persistence round-trips for all three themes', () => {
+		for (const mode of DISPLAY_THEMES) {
+			expect(mergeSettings({ displayTheme: mode }).displayTheme).toBe(mode);
+		}
+	});
+
+	it('unknown inputs fall back to chips', () => {
+		expect(nextDisplayTheme(asMode('numbers'))).toBe('chips');
+		expect(nextDisplayTheme(asMode(123))).toBe('chips');
+		expect(nextDisplayTheme(asMode('CHIPS'))).toBe('chips');
+		expect(nextDisplayTheme(asMode(null))).toBe('chips');
+		expect(nextDisplayTheme(asMode(true))).toBe('chips');
+	});
+});
+
+describe('displayThemeButtonLabel', () => {
+	it('labels each theme exactly', () => {
+		expect(displayThemeButtonLabel('chips')).toBe('Theme: chips');
+		expect(displayThemeButtonLabel('spine')).toBe('Theme: spine');
+		expect(displayThemeButtonLabel('cards')).toBe('Theme: cards');
 	});
 });
 

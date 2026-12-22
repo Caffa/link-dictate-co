@@ -63,7 +63,8 @@ Link Dictate Co panel styles.
    mirrors the theme alias-chips: form-field background, hairline border,
    accent-tinted hover, theme-variable colors for light/dark. */
 .link-dictate-co-sort-toggle,
-.link-dictate-co-badge-toggle {
+.link-dictate-co-badge-toggle,
+.link-dictate-co-theme-toggle {
 	flex: none;
 	margin-left: 0.5rem;
 	font: inherit;
@@ -84,7 +85,8 @@ Link Dictate Co panel styles.
 }
 
 .link-dictate-co-sort-toggle:hover,
-.link-dictate-co-badge-toggle:hover {
+.link-dictate-co-badge-toggle:hover,
+.link-dictate-co-theme-toggle:hover {
 	background: color-mix(
 		in srgb,
 		var(--interactive-accent) 14%,
@@ -94,7 +96,8 @@ Link Dictate Co panel styles.
 }
 
 .link-dictate-co-sort-toggle:focus-visible,
-.link-dictate-co-badge-toggle:focus-visible {
+.link-dictate-co-badge-toggle:focus-visible,
+.link-dictate-co-theme-toggle:focus-visible {
 	outline: 2px solid var(--interactive-accent);
 	outline-offset: 2px;
 }
@@ -148,6 +151,12 @@ Link Dictate Co panel styles.
 .link-dictate-co-auto-open-toggle.ldc-auto-open-on {
 	color: var(--interactive-accent);
 	border-color: var(--interactive-accent);
+}
+
+/* Theme-cycle footer button, end of the pane below sections + hint. */
+.link-dictate-co-theme-toggle {
+	margin-top: 0.75rem;
+	margin-left: 0;
 }
 
 .link-dictate-co-list {
