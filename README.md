@@ -10,8 +10,8 @@ into the last-typed editor's cursor when Handy is idle.
 The plugin talks only to Handy's loopback Voice Insert API on `127.0.0.1:<port>`:
 
 - `GET /state` with `Authorization: Bearer <secret>` — polled every 2 seconds while the panel is open.
-  Returns `recording` or not; HTTP 401 is shown as `Unauthorized — check secret`, transport failure as
-  `Handy unreachable`.
+  Returns `recording` or not. HTTP 401 is shown as `Unauthorized — check secret`; every other
+  failure — any non-200 response or a transport failure — as `Handy unreachable`.
 - `POST /insert` with `Authorization: Bearer <secret>` and body `{"text": "[[Token]]"}` — sends the
   token while Handy is recording.
 - `GET /health` — used by the settings tab's **Test connection** button.
@@ -57,11 +57,11 @@ set that port in the settings.
 | Handy secret | `""` | Bearer token from Handy → Integrations |
 | Insert style | `wikilink` | `wikilink` inserts `[[Target]]`; `alias` inserts `[[Target\|Alias]]` when the link has a usable alias. Clicking an alias sub-row always inserts with that alias |
 | Link filter | `""` (all links) | Comma-separated, case-insensitive substrings. A link is shown only if its note name (basename) or full vault path contains one of them. The matched text is trimmed from the displayed name |
-| Open panel when recording starts | on | Reveals the panel on Handy's idle→recording transition; collapses the right dock when recording stops. The panel leaf and its poller stay alive |
+| Open panel when recording starts | on | Reveals the panel when a poll first reports recording (the idle→recording transition, or the first poll while an already-recording Handy is seen by a fresh panel); collapses the right dock when recording stops. The panel leaf and its poller stay alive |
 | Show current-note links | on | Links that appear in the current note |
 | Show same-folder links | on | Most-used links across the other notes in the current note's folder |
 | Show vault-wide links | on | Top 25 links by total occurrence across the whole vault |
-| Link ordering | `position` | `position`: recently used in the current note (by last link occurrence, newest first). `frequency`: most frequent in this note first, ties broken by folder frequency. `frequency-combined`: combined current-note + folder counts |
+| Link ordering | `position` | `position`: recently used in the current note (by last link occurrence, newest first). `frequency`: most frequent in this note first, ties broken by folder frequency. `frequency-combined`: combined current-note + folder counts (falls back to plain `frequency` when same-folder links are off) |
 | Panel theme | `chips` | `chips`, `spine`, or `cards` layout |
 | Alias display | `used` | `all`: every frontmatter alias as a sub-row. `used`: only aliases already written somewhere in the current note or its folder |
 | Test connection | — | Calls `GET /health` and reports "Handy is reachable" or "Handy is down or unreachable" |
