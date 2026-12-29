@@ -8,7 +8,7 @@ Blueprint conventions:
 title: Link Dictate Co
 one_liner: Obsidian sidebar plugin that inserts vault links into the Handy voice dictation app over a loopback HTTP API.
 status: active
-updated: 2026-12-24
+updated: 2026-12-29
 discord_channel: https://discord.com/channels/1486966847810043924/1571844263661277194
 ---
 
@@ -269,6 +269,14 @@ Ran a byte-level diff against the user's link-colorer main.js plus a pipeline si
 Next: runtime-test the updated color integration inside Obsidian against the user's actual Link Colorer setup; verify alias rows insert the alias form.
 
 https://discord.com/channels/1486966847810043924/1571844263661277194
+
+### 2026-12-29 — Router recordings excluded from auto-open (two-repo change)
+
+Handy fork (branch `sync/upstream-2026-12`) `/state` now emits `{"state":"recording","mode":"router"}` for router recordings only (binding `transcribe_with_router`; plain/idle bodies byte-identical; raw literal because serde_json here has no preserve_order), and the plugin maps that to a new `router_recording` HandyState. `openOnRecording` reveals the pane only during direct transcribe recordings: router sessions never open the pane, never stash the dock on end, mid-recording link inserts still `send_recording` to the server, and the pane status shows "Router recording" (same `ldc-recording` style). Verified with 338 bun tests + typecheck + build, 993 Rust lib tests + all integration binaries, and analytic SHIP + deep-review APPROVE passes. Deployed to the three vaults via sendToNovelVault.sh.
+
+Next: rebuild/redeploy Handy from the fork branch (the plugin stays on the old behavior until Handy sends `mode`); manual E2E — router recording opens/stashes nothing, direct recording opens the pane, link click during a router recording still lands via POST.
+
+https://discord.com/channels/1486966847810043924/1587456008937017468
 
 ### 2026-11-17 — v0.3.0: basename display, aliases, and Link Colorer colors
 

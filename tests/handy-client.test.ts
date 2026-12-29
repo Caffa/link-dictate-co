@@ -157,6 +157,30 @@ describe('HandyClient integration with bun.serve', () => {
 		expect(await client.insert('[[Foo]]')).toBe('unauthorized');
 	});
 
+	it('maps /state recording with mode router to router_recording', async () => {
+		const client = new HandyClient(48213, 'secret', async () => ({
+			status: 200,
+			json: { state: 'recording', mode: 'router' },
+		}));
+		expect(await client.state()).toBe('router_recording');
+	});
+
+	it('maps /state recording without a mode field to recording (old Handy builds)', async () => {
+		const client = new HandyClient(48213, 'secret', async () => ({
+			status: 200,
+			json: { state: 'recording' },
+		}));
+		expect(await client.state()).toBe('recording');
+	});
+
+	it('maps /state recording with a non-router mode to recording', async () => {
+		const client = new HandyClient(48213, 'secret', async () => ({
+			status: 200,
+			json: { state: 'recording', mode: 'transcribe' },
+		}));
+		expect(await client.state()).toBe('recording');
+	});
+
 	it('maps 413 to buffer_full via injected fake transport', async () => {
 		const client = new HandyClient(48213, 'secret', async () => ({
 			status: 413,

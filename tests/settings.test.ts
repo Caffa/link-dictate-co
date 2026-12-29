@@ -169,6 +169,17 @@ describe('shouldOpenPanel', () => {
 		expect(shouldOpenPanel(undefined, 'down', true)).toBe(false);
 	});
 
+	it('never opens for router recordings', () => {
+		expect(shouldOpenPanel('idle', 'router_recording', true)).toBe(false);
+		expect(shouldOpenPanel(undefined, 'router_recording', true)).toBe(false);
+		expect(shouldOpenPanel('down', 'router_recording', true)).toBe(false);
+		expect(shouldOpenPanel('recording', 'router_recording', true)).toBe(false);
+	});
+
+	it('opens when a direct recording follows a router recording', () => {
+		expect(shouldOpenPanel('router_recording', 'recording', true)).toBe(true);
+	});
+
 	it('does nothing when disabled', () => {
 		expect(shouldOpenPanel(undefined, 'recording', false)).toBe(false);
 		expect(shouldOpenPanel('idle', 'recording', false)).toBe(false);
@@ -203,6 +214,14 @@ describe('shouldStashPanel', () => {
 
 	it('does not stash on recording → recording', () => {
 		expect(shouldStashPanel('recording', 'recording', true)).toBe(false);
+	});
+
+	it('does not stash when a router recording ends', () => {
+		expect(shouldStashPanel('router_recording', 'idle', true)).toBe(false);
+	});
+
+	it('does not stash on recording → router_recording', () => {
+		expect(shouldStashPanel('recording', 'router_recording', true)).toBe(false);
 	});
 });
 
@@ -270,6 +289,39 @@ describe('PanelOpenDecider', () => {
 		const decider = new PanelOpenDecider();
 		expect(decider.update('recording', true)).toEqual({ open: true, stash: false });
 		expect(decider.update('idle', false)).toEqual({ open: false, stash: false });
+	});
+
+	it('router start never opens and router end never stashes', () => {
+		const decider = new PanelOpenDecider();
+		expect(decider.update('idle', true)).toEqual({ open: false, stash: false });
+		expect(decider.update('router_recording', true)).toEqual({ open: false, stash: false });
+		expect(decider.update('router_recording', true)).toEqual({ open: false, stash: false });
+		expect(decider.update('idle', true)).toEqual({ open: false, stash: false });
+	});
+
+	it('recording → router_recording → idle never stashes', () => {
+		const decider = new PanelOpenDecider();
+		expect(decider.update('recording', true)).toEqual({ open: true, stash: false });
+		expect(decider.update('router_recording', true)).toEqual({ open: false, stash: false });
+		expect(decider.update('idle', true)).toEqual({ open: false, stash: false });
+	});
+
+	it('a direct recording after a router session still opens, exactly once', () => {
+		const decider = new PanelOpenDecider();
+		expect(decider.update('router_recording', true)).toEqual({ open: false, stash: false });
+		expect(decider.update('idle', true)).toEqual({ open: false, stash: false });
+		expect(decider.update('recording', true)).toEqual({ open: true, stash: false });
+		expect(decider.update('recording', true)).toEqual({ open: false, stash: false });
+	});
+
+	it('advances prev through router samples while disabled', () => {
+		const decider = new PanelOpenDecider();
+		expect(decider.update('idle', false)).toEqual({ open: false, stash: false });
+		expect(decider.update('router_recording', false)).toEqual({ open: false, stash: false });
+		// Enabling mid-router: prev already advanced past idle, so no open…
+		expect(decider.update('router_recording', true)).toEqual({ open: false, stash: false });
+		// …and the router end stashes nothing.
+		expect(decider.update('idle', true)).toEqual({ open: false, stash: false });
 	});
 });
 

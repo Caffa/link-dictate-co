@@ -12,7 +12,7 @@ export interface TransportResponse {
 
 export type Transport = (req: TransportRequest) => Promise<TransportResponse>;
 
-export type HandyState = 'recording' | 'idle' | 'unauthorized' | 'down';
+export type HandyState = 'recording' | 'router_recording' | 'idle' | 'unauthorized' | 'down';
 
 export type InsertResult = 'ok' | 'not_recording' | 'unauthorized' | 'buffer_full' | 'error';
 
@@ -78,7 +78,10 @@ export class HandyClient {
 				response.json !== null &&
 				(response.json as Record<string, unknown>).state === 'recording'
 			) {
-				return 'recording';
+				// Older Handy builds omit `mode`; only an explicit 'router'
+				// marks a router recording, everything else is plain recording.
+				const json = response.json as Record<string, unknown>;
+				return json.mode === 'router' ? 'router_recording' : 'recording';
 			}
 
 			return 'idle';

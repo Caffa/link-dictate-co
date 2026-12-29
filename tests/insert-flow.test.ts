@@ -6,6 +6,10 @@ describe('insertPlanForState', () => {
 		expect(insertPlanForState('recording')).toBe('send_recording');
 	});
 
+	it('router_recording sends through Handy like recording', () => {
+		expect(insertPlanForState('router_recording')).toBe('send_recording');
+	});
+
 	it('idle pastes locally without contacting Handy', () => {
 		expect(insertPlanForState('idle')).toBe('local_insert');
 	});

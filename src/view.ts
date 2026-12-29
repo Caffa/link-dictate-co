@@ -188,7 +188,7 @@ export class LinkDictateCoView extends ItemView {
 
 		this.statusEl.removeClasses(['ldc-idle', 'ldc-recording']);
 
-		if (state !== 'recording' && this.plugin.sentLinks.list().length > 0) {
+		if (state !== 'recording' && state !== 'router_recording' && this.plugin.sentLinks.list().length > 0) {
 			this.plugin.sentLinks.clear();
 			this.renderSentLinks();
 		}
@@ -197,6 +197,10 @@ export class LinkDictateCoView extends ItemView {
 			case 'recording':
 				this.statusEl.addClass('ldc-recording');
 				this.statusEl.setText('Recording');
+				break;
+			case 'router_recording':
+				this.statusEl.addClass('ldc-recording');
+				this.statusEl.setText('Router recording');
 				break;
 			case 'unauthorized':
 				this.statusEl.addClass('ldc-idle');

@@ -88,7 +88,7 @@ export class LinkDictateCoSettingTab extends PluginSettingTab {
 
 		new Setting(containerEl)
 			.setName('Open panel when recording starts')
-			.setDesc('Reveal the panel when Handy starts recording.')
+			.setDesc('Reveal the panel on direct transcribe recordings, not router recordings.')
 			.addToggle((toggle) =>
 				toggle
 					.setValue(this.plugin.settings.openOnRecording)
