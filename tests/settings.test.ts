@@ -8,6 +8,9 @@ import {
 	nextDisplayTheme,
 	nextSortMode,
 	nextSpineNameMode,
+	pollDelayMs,
+	POLL_FAST_MS,
+	POLL_SLOW_MS,
 	PanelOpenDecider,
 	shouldOpenPanel,
 	shouldStashPanel,
@@ -228,100 +231,162 @@ describe('shouldStashPanel', () => {
 describe('PanelOpenDecider', () => {
 	it('opens on the first recording sample a fresh decider sees', () => {
 		const decider = new PanelOpenDecider();
-		expect(decider.update('recording', true)).toEqual({ open: true, stash: false });
+		expect(decider.update('recording', true, true)).toEqual({ open: true, stash: false });
 	});
 
 	it('does not re-open on the next sample of the same recording', () => {
 		const decider = new PanelOpenDecider();
-		expect(decider.update('recording', true)).toEqual({ open: true, stash: false });
-		expect(decider.update('recording', true)).toEqual({ open: false, stash: false });
+		expect(decider.update('recording', true, true)).toEqual({ open: true, stash: false });
+		expect(decider.update('recording', true, true)).toEqual({ open: false, stash: false });
 	});
 
 	it('opens again on the second recording after an idle gap', () => {
 		const decider = new PanelOpenDecider();
-		expect(decider.update('recording', true)).toEqual({ open: true, stash: false });
-		expect(decider.update('idle', true)).toEqual({ open: false, stash: true });
-		expect(decider.update('recording', true)).toEqual({ open: true, stash: false });
+		expect(decider.update('recording', true, true)).toEqual({ open: true, stash: false });
+		expect(decider.update('idle', true, true)).toEqual({ open: false, stash: true });
+		expect(decider.update('recording', true, true)).toEqual({ open: true, stash: false });
 	});
 
 	it('advances prev while disabled; enabling again mid-recording stays closed', () => {
 		const decider = new PanelOpenDecider();
 		// Recording starts while the toggle is off; every sample still advances prev.
-		expect(decider.update('idle', false)).toEqual({ open: false, stash: false });
-		expect(decider.update('recording', false)).toEqual({ open: false, stash: false });
+		expect(decider.update('idle', false, true)).toEqual({ open: false, stash: false });
+		expect(decider.update('recording', false, true)).toEqual({ open: false, stash: false });
 		// If prev had NOT advanced while disabled, this would look like a fresh
 		// idle→recording transition and return true.
-		expect(decider.update('recording', true)).toEqual({ open: false, stash: false });
+		expect(decider.update('recording', true, true)).toEqual({ open: false, stash: false });
 	});
 
 	it('re-fires open after a "down" blip mid-recording', () => {
 		const decider = new PanelOpenDecider();
-		expect(decider.update('recording', true)).toEqual({ open: true, stash: false });
-		expect(decider.update('down', true)).toEqual({ open: false, stash: false });
+		expect(decider.update('recording', true, true)).toEqual({ open: true, stash: false });
+		expect(decider.update('down', true, true)).toEqual({ open: false, stash: false });
 		// A blip re-fire re-opens by design; the plugin's reveal path makes that an
 		// idempotent re-reveal rather than a focus-stealing activation.
-		expect(decider.update('recording', true)).toEqual({ open: true, stash: false });
+		expect(decider.update('recording', true, true)).toEqual({ open: true, stash: false });
 	});
 
 	it('re-fires open after an "unauthorized" blip mid-recording', () => {
 		const decider = new PanelOpenDecider();
-		expect(decider.update('recording', true)).toEqual({ open: true, stash: false });
-		expect(decider.update('unauthorized', true)).toEqual({ open: false, stash: false });
-		expect(decider.update('recording', true)).toEqual({ open: true, stash: false });
+		expect(decider.update('recording', true, true)).toEqual({ open: true, stash: false });
+		expect(decider.update('unauthorized', true, true)).toEqual({ open: false, stash: false });
+		expect(decider.update('recording', true, true)).toEqual({ open: true, stash: false });
 	});
 
 	it('stash fires on each recording → idle transition across a full cycle', () => {
 		const decider = new PanelOpenDecider();
-		expect(decider.update('recording', true)).toEqual({ open: true, stash: false });
-		expect(decider.update('idle', true)).toEqual({ open: false, stash: true });
-		expect(decider.update('recording', true)).toEqual({ open: true, stash: false });
-		expect(decider.update('idle', true)).toEqual({ open: false, stash: true });
+		expect(decider.update('recording', true, true)).toEqual({ open: true, stash: false });
+		expect(decider.update('idle', true, true)).toEqual({ open: false, stash: true });
+		expect(decider.update('recording', true, true)).toEqual({ open: true, stash: false });
+		expect(decider.update('idle', true, true)).toEqual({ open: false, stash: true });
 	});
 
 	it('while disabled prev still advances (rec,false → idle,false ⇒ no stash; then rec,true ⇒ open fires)', () => {
 		const decider = new PanelOpenDecider();
-		expect(decider.update('recording', false)).toEqual({ open: false, stash: false });
-		expect(decider.update('idle', false)).toEqual({ open: false, stash: false });
-		expect(decider.update('recording', true)).toEqual({ open: true, stash: false });
+		expect(decider.update('recording', false, true)).toEqual({ open: false, stash: false });
+		expect(decider.update('idle', false, true)).toEqual({ open: false, stash: false });
+		expect(decider.update('recording', true, true)).toEqual({ open: true, stash: false });
 	});
 
 	it('mid-cycle flip rec-with-on → idle-with-off ⇒ stash false', () => {
 		const decider = new PanelOpenDecider();
-		expect(decider.update('recording', true)).toEqual({ open: true, stash: false });
-		expect(decider.update('idle', false)).toEqual({ open: false, stash: false });
+		expect(decider.update('recording', true, true)).toEqual({ open: true, stash: false });
+		expect(decider.update('idle', false, true)).toEqual({ open: false, stash: false });
 	});
 
 	it('router start never opens and router end never stashes', () => {
 		const decider = new PanelOpenDecider();
-		expect(decider.update('idle', true)).toEqual({ open: false, stash: false });
-		expect(decider.update('router_recording', true)).toEqual({ open: false, stash: false });
-		expect(decider.update('router_recording', true)).toEqual({ open: false, stash: false });
-		expect(decider.update('idle', true)).toEqual({ open: false, stash: false });
+		expect(decider.update('idle', true, true)).toEqual({ open: false, stash: false });
+		expect(decider.update('router_recording', true, true)).toEqual({ open: false, stash: false });
+		expect(decider.update('router_recording', true, true)).toEqual({ open: false, stash: false });
+		expect(decider.update('idle', true, true)).toEqual({ open: false, stash: false });
 	});
 
 	it('recording → router_recording → idle never stashes', () => {
 		const decider = new PanelOpenDecider();
-		expect(decider.update('recording', true)).toEqual({ open: true, stash: false });
-		expect(decider.update('router_recording', true)).toEqual({ open: false, stash: false });
-		expect(decider.update('idle', true)).toEqual({ open: false, stash: false });
+		expect(decider.update('recording', true, true)).toEqual({ open: true, stash: false });
+		expect(decider.update('router_recording', true, true)).toEqual({ open: false, stash: false });
+		expect(decider.update('idle', true, true)).toEqual({ open: false, stash: false });
 	});
 
 	it('a direct recording after a router session still opens, exactly once', () => {
 		const decider = new PanelOpenDecider();
-		expect(decider.update('router_recording', true)).toEqual({ open: false, stash: false });
-		expect(decider.update('idle', true)).toEqual({ open: false, stash: false });
-		expect(decider.update('recording', true)).toEqual({ open: true, stash: false });
-		expect(decider.update('recording', true)).toEqual({ open: false, stash: false });
+		expect(decider.update('router_recording', true, true)).toEqual({ open: false, stash: false });
+		expect(decider.update('idle', true, true)).toEqual({ open: false, stash: false });
+		expect(decider.update('recording', true, true)).toEqual({ open: true, stash: false });
+		expect(decider.update('recording', true, true)).toEqual({ open: false, stash: false });
 	});
 
 	it('advances prev through router samples while disabled', () => {
 		const decider = new PanelOpenDecider();
-		expect(decider.update('idle', false)).toEqual({ open: false, stash: false });
-		expect(decider.update('router_recording', false)).toEqual({ open: false, stash: false });
+		expect(decider.update('idle', false, true)).toEqual({ open: false, stash: false });
+		expect(decider.update('router_recording', false, true)).toEqual({ open: false, stash: false });
 		// Enabling mid-router: prev already advanced past idle, so no open…
-		expect(decider.update('router_recording', true)).toEqual({ open: false, stash: false });
+		expect(decider.update('router_recording', true, true)).toEqual({ open: false, stash: false });
 		// …and the router end stashes nothing.
-		expect(decider.update('idle', true)).toEqual({ open: false, stash: false });
+		expect(decider.update('idle', true, true)).toEqual({ open: false, stash: false });
+	});
+});
+
+describe('PanelOpenDecider focus gating', () => {
+	it('does not open when the recording edge fires while Obsidian is unfocused', () => {
+		const decider = new PanelOpenDecider();
+		expect(decider.update('idle', true, false)).toEqual({ open: false, stash: false });
+		expect(decider.update('recording', true, false)).toEqual({ open: false, stash: false });
+	});
+
+	it('opens (deferred) once when focus arrives mid-recording after an unfocused start', () => {
+		const decider = new PanelOpenDecider();
+		expect(decider.update('idle', true, false)).toEqual({ open: false, stash: false });
+		expect(decider.update('recording', true, false)).toEqual({ open: false, stash: false });
+		expect(decider.update('recording', true, true)).toEqual({ open: true, stash: false });
+		expect(decider.update('recording', true, true)).toEqual({ open: false, stash: false });
+	});
+
+	it('pending clears when recording ends unfocused; a later focused edge opens immediately', () => {
+		const decider = new PanelOpenDecider();
+		expect(decider.update('idle', true, false)).toEqual({ open: false, stash: false });
+		expect(decider.update('recording', true, false)).toEqual({ open: false, stash: false });
+		expect(decider.update('idle', true, false)).toEqual({ open: false, stash: false });
+		expect(decider.update('recording', true, true)).toEqual({ open: true, stash: false });
+	});
+
+	it('stash fires only when Obsidian is focused at recording end', () => {
+		const decider = new PanelOpenDecider();
+		expect(decider.update('recording', true, true)).toEqual({ open: true, stash: false });
+		expect(decider.update('idle', true, false)).toEqual({ open: false, stash: false });
+		expect(decider.update('recording', true, true)).toEqual({ open: true, stash: false });
+		expect(decider.update('idle', true, true)).toEqual({ open: false, stash: true });
+	});
+
+	it('a down blip clears the pending open; the re-edge re-arms while still unfocused', () => {
+		const decider = new PanelOpenDecider();
+		expect(decider.update('idle', true, false)).toEqual({ open: false, stash: false });
+		expect(decider.update('recording', true, false)).toEqual({ open: false, stash: false });
+		expect(decider.update('down', true, false)).toEqual({ open: false, stash: false });
+		expect(decider.update('recording', true, false)).toEqual({ open: false, stash: false });
+		expect(decider.update('recording', true, true)).toEqual({ open: true, stash: false });
+	});
+
+	it('enabling mid-recording after a disabled start stays closed even when focused', () => {
+		const decider = new PanelOpenDecider();
+		expect(decider.update('idle', false, false)).toEqual({ open: false, stash: false });
+		expect(decider.update('recording', false, false)).toEqual({ open: false, stash: false });
+		expect(decider.update('recording', true, true)).toEqual({ open: false, stash: false });
+	});
+});
+
+describe('pollDelayMs', () => {
+	it('polls fast while Handy is live', () => {
+		expect(pollDelayMs('idle')).toBe(POLL_FAST_MS);
+		expect(pollDelayMs('recording')).toBe(POLL_FAST_MS);
+		expect(pollDelayMs('router_recording')).toBe(POLL_FAST_MS);
+	});
+
+	it('backs off when Handy is gone or the state is unknown', () => {
+		expect(pollDelayMs('down')).toBe(POLL_SLOW_MS);
+		expect(pollDelayMs('unauthorized')).toBe(POLL_SLOW_MS);
+		expect(pollDelayMs(undefined)).toBe(POLL_SLOW_MS);
 	});
 });
 

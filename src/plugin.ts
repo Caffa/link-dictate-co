@@ -19,6 +19,7 @@ import {
 	VIEW_TYPE_LINK_DICTATE_CO,
 } from './refresh-guard';
 import type { HandyState } from './handy-client';
+import { anyWindowFocused, obsidianFocusProbes } from './window-focus';
 
 declare module 'obsidian' {
 	interface Workspace {
@@ -171,7 +172,11 @@ export default class LinkDictateCoPlugin extends Plugin {
 	// Called by the view's state poll for every Handy state sample. The plugin owns
 	// the transition memory so fresh view instances can never re-trigger the reveal.
 	async noteHandyState(state: HandyState): Promise<void> {
-		const { open, stash } = this.panelDecider.update(state, this.settings.openOnRecording);
+		const { open, stash } = this.panelDecider.update(
+			state,
+			this.settings.openOnRecording,
+			this.obsidianFocused(),
+		);
 		if (stash) this.stashPanel();
 		if (!open) return;
 		try {
@@ -179,6 +184,15 @@ export default class LinkDictateCoPlugin extends Plugin {
 		} catch (err) {
 			console.error('Link Dictate Co: auto-open failed', err);
 		}
+	}
+
+	// "Is an Obsidian window the focused app?" — window.activeWindow (Obsidian's
+	// global, declared in the bundled typings' `declare global` block) tracks
+	// whichever Obsidian window (main or pop-out) has focus and its document
+	// reports false once another app is frontmost; the main document is the
+	// fallback.
+	private obsidianFocused(): boolean {
+		return anyWindowFocused(obsidianFocusProbes(window.activeWindow, window));
 	}
 
 	// Collapse the right dock when recording ends, without activating, revealing,

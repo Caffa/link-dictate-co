@@ -57,7 +57,7 @@ set that port in the settings.
 | Handy secret | `""` | Bearer token from Handy → Integrations |
 | Insert style | `wikilink` | `wikilink` inserts `[[Target]]`; `alias` inserts `[[Target\|Alias]]` when the link has a usable alias. Clicking an alias sub-row always inserts with that alias |
 | Link filter | `""` (all links) | Comma-separated, case-insensitive substrings. A link is shown only if its note name (basename) or full vault path contains one of them. The matched text is trimmed from the displayed name |
-| Open panel when recording starts | on | Reveals the panel when a poll first reports recording (the idle→recording transition, or the first poll while an already-recording Handy is seen by a fresh panel); collapses the right dock when recording stops. The panel leaf and its poller stay alive |
+| Open panel when recording starts | on | Reveals the panel when a poll first reports recording (the idle→recording transition, or the first poll while an already-recording Handy is seen by a fresh panel); collapses the right dock when recording stops. Acts only while an Obsidian window is the focused app — a recording started in another app opens nothing while you're away, then surfaces once if you return to Obsidian while still recording, and a recording that ends elsewhere leaves the dock untouched. The panel leaf and its poller stay alive |
 | Show current-note links | on | Links that appear in the current note |
 | Show same-folder links | on | Most-used links across the other notes in the current note's folder |
 | Show vault-wide links | on | Top 25 links by total occurrence across the whole vault |

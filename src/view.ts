@@ -6,6 +6,7 @@ import {
 } from 'obsidian';
 import type LinkDictateCoPlugin from './plugin';
 import { HandyClient } from './handy-client';
+import type { HandyState } from './handy-client';
 import { requestUrlTransport } from './transport';
 import {
 	currentNoteCounts,
@@ -54,6 +55,7 @@ import {
 	nextDisplayTheme,
 	nextSortMode,
 	nextSpineNameMode,
+	pollDelayMs,
 	sortModeLabel,
 	spineCountsLabel,
 	spineNameModeLabel,
@@ -61,7 +63,6 @@ import {
 import { renderThemeRow, themeListClass } from './view-themes';
 
 const VAULT_LINK_LIMIT = 25;
-const POLL_INTERVAL_MS = 2000;
 const DATA_RETRY_INTERVAL_MS = 500;
 const DATA_READY_MAX_WAIT_MS = 10000;
 // Handy is sent the insert only after Obsidian's deferred window-focus
@@ -84,6 +85,7 @@ export class LinkDictateCoView extends ItemView {
 	vaultSectionEl: HTMLElement;
 	emptyHintEl: HTMLElement;
 	pollTimer?: number;
+	private closed = false;
 	private currentHasLinks = false;
 	private sameFolderHasLinks = false;
 	private vaultHasLinks = false;
@@ -156,15 +158,13 @@ export class LinkDictateCoView extends ItemView {
 	async onOpen(): Promise<void> {
 		this.refresh();
 		this.renderSentLinks();
-		this.pollTimer = window.setInterval(() => {
-			void this.pollState();
-		}, POLL_INTERVAL_MS);
 		void this.pollState();
 	}
 
 	async onClose(): Promise<void> {
+		this.closed = true;
 		if (this.pollTimer) {
-			window.clearInterval(this.pollTimer);
+			window.clearTimeout(this.pollTimer);
 			this.pollTimer = undefined;
 		}
 		this.dataGate.cancel();
@@ -179,43 +179,60 @@ export class LinkDictateCoView extends ItemView {
 	}
 
 	async pollState(): Promise<void> {
-		const state = await this.handyClient().state();
+		let state: HandyState | undefined;
+		try {
+			state = await this.handyClient().state();
 
-		// Settings are read live each poll so the toggle applies instantly. The
-		// plugin owns the transition memory, so a poll from a fresh view
-		// instance mid-recording can't re-trigger the panel open.
-		await this.plugin.noteHandyState(state);
+			// Settings are read live each poll so the toggle applies instantly. The
+			// plugin owns the transition memory, so a poll from a fresh view
+			// instance mid-recording can't re-trigger the panel open.
+			await this.plugin.noteHandyState(state);
 
-		this.statusEl.removeClasses(['ldc-idle', 'ldc-recording']);
+			this.statusEl.removeClasses(['ldc-idle', 'ldc-recording']);
 
-		if (state !== 'recording' && state !== 'router_recording' && this.plugin.sentLinks.list().length > 0) {
-			this.plugin.sentLinks.clear();
+			if (state !== 'recording' && state !== 'router_recording' && this.plugin.sentLinks.list().length > 0) {
+				this.plugin.sentLinks.clear();
+				this.renderSentLinks();
+			}
+
+			switch (state) {
+				case 'recording':
+					this.statusEl.addClass('ldc-recording');
+					this.statusEl.setText('Recording');
+					break;
+				case 'router_recording':
+					this.statusEl.addClass('ldc-recording');
+					this.statusEl.setText('Router recording');
+					break;
+				case 'unauthorized':
+					this.statusEl.addClass('ldc-idle');
+					this.statusEl.setText('Unauthorized — check secret');
+					break;
+				case 'down':
+					this.statusEl.addClass('ldc-idle');
+					this.statusEl.setText('Handy unreachable');
+					break;
+				default:
+					this.statusEl.addClass('ldc-idle');
+					this.statusEl.setText('Idle');
+			}
+
 			this.renderSentLinks();
+		} finally {
+			this.scheduleNextPoll(state);
 		}
+	}
 
-		switch (state) {
-			case 'recording':
-				this.statusEl.addClass('ldc-recording');
-				this.statusEl.setText('Recording');
-				break;
-			case 'router_recording':
-				this.statusEl.addClass('ldc-recording');
-				this.statusEl.setText('Router recording');
-				break;
-			case 'unauthorized':
-				this.statusEl.addClass('ldc-idle');
-				this.statusEl.setText('Unauthorized — check secret');
-				break;
-			case 'down':
-				this.statusEl.addClass('ldc-idle');
-				this.statusEl.setText('Handy unreachable');
-				break;
-			default:
-				this.statusEl.addClass('ldc-idle');
-				this.statusEl.setText('Idle');
-		}
-
-		this.renderSentLinks();
+	// Adaptive self-scheduling: fast while Handy is live, slow while down — the
+	// poll delay is chosen from the last sample, so the idle→recording edge is
+	// caught within milliseconds of the user starting a dictation. Guarded so
+	// nothing survives onClose and two schedules can never stack.
+	private scheduleNextPoll(state: HandyState | undefined): void {
+		if (this.closed || this.pollTimer !== undefined) return;
+		this.pollTimer = window.setTimeout(() => {
+			this.pollTimer = undefined;
+			void this.pollState();
+		}, pollDelayMs(state));
 	}
 
 	private renderSentLinks(): void {

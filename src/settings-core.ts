@@ -103,6 +103,17 @@ export function spineCountsLabel(showCounts: boolean): 'Counts: shown' | 'Counts
 	return showCounts ? 'Counts: shown' : 'Counts: hidden';
 }
 
+export const POLL_FAST_MS = 250;
+export const POLL_SLOW_MS = 2000;
+
+// Fast while Handy is live so the idle→recording edge is caught almost
+// instantly; back off when Handy is gone to stop useless polling churn.
+export function pollDelayMs(state: HandyState | undefined): number {
+	return state === 'idle' || state === 'recording' || state === 'router_recording'
+		? POLL_FAST_MS
+		: POLL_SLOW_MS;
+}
+
 export function shouldOpenPanel(
 	prevState: HandyState | undefined,
 	state: HandyState,
@@ -126,12 +137,32 @@ export function autoOpenLabel(enabled: boolean): 'Auto-open: on' | 'Auto-open: o
 // Advances prev on EVERY sample (enabled or not), so view lifecycle churn —
 // fresh panel instances polling mid-recording — can never restart the
 // idle→recording transition and re-open the panel.
+//
+// `focused` is "an Obsidian window is the focused app". The panel only
+// surfaces when the user is actually in Obsidian: an edge that fires while
+// another app is frontmost arms `pendingOpen` instead of revealing, and the
+// reveal happens on the first focused sample while the same recording
+// continues. Stash is gated (never deferred): a recording that ends
+// elsewhere leaves the dock exactly as it was.
 export class PanelOpenDecider {
 	private prev?: HandyState;
+	private pendingOpen = false;
 
-	update(state: HandyState, enabled: boolean): { open: boolean; stash: boolean } {
-		const open = shouldOpenPanel(this.prev, state, enabled);
-		const stash = shouldStashPanel(this.prev, state, enabled);
+	update(state: HandyState, enabled: boolean, focused: boolean): { open: boolean; stash: boolean } {
+		const wantsOpen = shouldOpenPanel(this.prev, state, enabled);
+		const stash = shouldStashPanel(this.prev, state, enabled) && focused;
+		let open = false;
+		if (state !== 'recording') {
+			this.pendingOpen = false;
+		} else if (wantsOpen && focused) {
+			open = true;
+			this.pendingOpen = false;
+		} else if (wantsOpen && !focused) {
+			this.pendingOpen = true;
+		} else if (focused && this.pendingOpen) {
+			open = true;
+			this.pendingOpen = false;
+		}
 		this.prev = state;
 		return { open, stash };
 	}
